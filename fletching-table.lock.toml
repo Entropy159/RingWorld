@@ -1,0 +1,15 @@
+# =#= Fletching Table dependency lock file =#=
+# This file is used to remember versions pulled with `fletchingTable.modrinth()`/`.curseforge()`.
+# It is recommended to commit it to the repository. To manage it, you can:
+# - Delete a mod's `[[slug]]` entry to pull a new version.
+# - Run `pruneDependencyLock` task to remove unused entries.
+# - Run `updateDependencyLock` task to fetch newest versions.
+# - Set `dev.kikugie.fletching-table.lock-file=custom-name.toml` property to change the filename.
+# - Set `dev.kikugie.fletching-table.dynamic-dependencies=true` property to disable this feature.
+
+[[sodium]]
+key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
+result = [
+  # https://modrinth.com/project/AANobbMI/version/WpLMZKBh
+  "maven.modrinth:AANobbMI:WpLMZKBh"
+]

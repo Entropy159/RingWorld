@@ -1,6 +1,7 @@
 package dev.ringworld.client.compat;
 
-import com.seibel.distanthorizons.api.DhApi;
+//? if dh {
+/*import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
 import com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint;
 
@@ -18,9 +19,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.BitSet;
+*///?}
 
 final class DhSurfaceReader extends Thread {
-    private final IDhApiLevelWrapper level;
+    //? if dh {
+    /*private final IDhApiLevelWrapper level;
     private final RingTerrainAtlas building;
     volatile RingTerrainAtlas ready;
     private volatile boolean cancelled;
@@ -135,4 +138,5 @@ final class DhSurfaceReader extends Thread {
         }
         return true;
     }
+    *///?}
 }

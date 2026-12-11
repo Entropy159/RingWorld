@@ -1,6 +1,7 @@
 package dev.ringworld.client.mixin.compat;
 
-import dev.ringworld.client.compat.IrisAtlasTarget;
+//? if iris {
+/*import dev.ringworld.client.compat.IrisAtlasTarget;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,3 +20,4 @@ abstract class IrisAtlasLightingMixin {
         IrisAtlasTarget.drawLit(this);
     }
 }
+*///?}

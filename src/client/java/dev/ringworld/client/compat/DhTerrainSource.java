@@ -1,6 +1,7 @@
 package dev.ringworld.client.compat;
 
-import com.seibel.distanthorizons.api.DhApi;
+//? if dh {
+/*import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam;
@@ -23,8 +24,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
+*///?}
+
 final class DhTerrainSource {
-    private static ClientLevel owner;
+    //? if dh {
+    /*private static ClientLevel owner;
     private static RingTerrainAtlas placeholder;
     private static DhSurfaceReader reader;
     private static long nextLookup;
@@ -170,4 +174,6 @@ final class DhTerrainSource {
         placeholder = selected = null;
         preview = null;
     }
+
+    *///?}
 }

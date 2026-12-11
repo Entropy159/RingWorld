@@ -65,7 +65,7 @@ final class RingAtlasFidelityGalleryClient {
                 client.getConnection().sendCommand("ringworld lod high");
                 if (RingClientLodTuning.quality() != RingLodQuality.HIGH) return fail(client, "LOD execution failed");
                 RingMinecraftClientAccess.setGuiHidden(client, false);
-                org.lwjgl.glfw.GLFW.glfwShowWindow(client.getWindow().handle());
+                org.lwjgl.sdl.SDLVideo.SDL_ShowWindow(client.getWindow().handle());
                 RingWorldMod.LOGGER.info("[fidelity-gallery] PASS: resumed owner world; LOD chat tree and execution verified");
                 phase = 5;
             }
@@ -156,7 +156,7 @@ final class RingAtlasFidelityGalleryClient {
                 if (leaveOpen) {
                     phase = 5;
                     RingMinecraftClientAccess.setGuiHidden(client, false);
-                    org.lwjgl.glfw.GLFW.glfwShowWindow(client.getWindow().handle());
+                    org.lwjgl.sdl.SDLVideo.SDL_ShowWindow(client.getWindow().handle());
                     client.getConnection().sendCommand("ringworld lod show");
                     RingWorldMod.LOGGER.info("[fidelity-gallery] PASS: captures complete; leaving world open for owner");
                     return true;

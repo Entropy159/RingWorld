@@ -1,6 +1,6 @@
 package dev.ringworld.client;
 
-import dev.ringworld.RingWorldBuildIdentity;
+import dev.ringworld.RingWorldMod;
 import dev.ringworld.world.AtlasPregenerationAction;
 import dev.ringworld.world.AtlasPregenerationStatus;
 import dev.ringworld.world.AtlasPregenerationView;
@@ -176,7 +176,7 @@ public final class RingWorldMapScreen extends RingGuiScreen {
     void openStartConfirmationForAutomation() {
         AtlasPregenerationClientState.status().ifPresent(this::confirmStart);
     }
-    String buildLabelForAutomation() { return RingWorldBuildIdentity.displayLabel(); }
+    String buildLabelForAutomation() { return RingWorldMod.VERSION; }
     String worldgenLabelForAutomation() {
         int mapping = ClientRingState.terrainNoiseMapping();
         return "Worldgen: " + RingTerrainNoiseMapping.diagnosticName(mapping) + " (" + mapping + ")";
@@ -224,7 +224,7 @@ public final class RingWorldMapScreen extends RingGuiScreen {
             g.text(font, Component.literal(view.cells()), left, 86, 0xFFB4C4BA);
             g.text(font, Component.literal("Elapsed: " + view.elapsed()), left, 103, 0xFFB4C4BA);
             g.text(font, Component.literal(view.rate()), left, 120, 0xFFB4C4BA);
-            g.text(font, Component.literal(RingWorldBuildIdentity.displayLabel()),
+            g.text(font, Component.literal(RingWorldMod.VERSION),
                     left, 137, 0xFFB4C4BA);
             var entries = RingTerrainPreviewHud.entries(ClientRingState.terrainPreviewStage());
             for (int i = 0; i < Math.min(entries.size(), Math.max(0, (height - 205) / 12)); i++) {
@@ -258,7 +258,7 @@ public final class RingWorldMapScreen extends RingGuiScreen {
             g.text(font, Component.literal(view.cells()), left, 220, 0xFFB4C4BA);
             g.text(font, Component.literal("Elapsed: " + view.elapsed() + " · " + view.rate()),
                     left, 232, 0xFFB4C4BA);
-            g.text(font, Component.literal(RingWorldBuildIdentity.displayLabel()),
+            g.text(font, Component.literal(RingWorldMod.VERSION),
                     left, 244, 0xFFB4C4BA);
             var entries = RingTerrainPreviewHud.entries(ClientRingState.terrainPreviewStage());
             int n = Math.min(entries.size(), Math.max(0, (height - 56 - 257) / 12));

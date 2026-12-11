@@ -1,0 +1,18 @@
+# See https://stonecutter.kikugie.dev/wiki/v2/reference/gradle-api/structured-properties
+mod.id = "ringworld"
+mod.name = "RingWorld"
+mod.group = "dev.ringworld"
+mod.version = "1.0.0"
+
+deps.fabric_loader = "0.20.1"
+loomx.loom_version = "1.20.1"
+
+["26.3"]
+# Mod compatibility range in fabric.mod.json
+mod.mc_compat = "26.3"
+
+# List of releases to be marked compatible on Modrinth/Curseforge
+mod.mc_releases = ["26.3"]
+
+# Per-version dependencies
+deps.fabric_api = "0.169.0+26.3"

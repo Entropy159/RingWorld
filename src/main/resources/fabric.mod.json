@@ -1,34 +1,30 @@
 {
   "schemaVersion": 1,
-  "id": "ringworld",
+  "id": "${id}",
   "version": "${version}",
-  "name": "RingWorld",
-  "description": "Turns the Overworld into a finite, seamless cylindrical ringworld with periodic gameplay and curved rendering.",
-  "authors": ["Delaser"],
+  "name": "${name}",
+  "description": "This is an example description! Tell everyone what your mod is about!",
+  "authors": [
+    "Delaser",
+    "Entropy159"
+  ],
   "contact": {
-    "homepage": "https://andwhatnotstudio.com/ringworld/"
-  },
-  "custom": {
-    "ringworld:compatibility_api": 1,
-    "lithium:options": {
-      "mixin.ai.poi.tasks": false
-    }
+    "homepage": "https://andwhatnotstudio.com/ringworld/",
+    "sources": "https://github.com/Entropy159/RingWorld"
   },
   "license": "MPL-2.0",
+  "icon": "assets/${id}/icon.png",
   "environment": "*",
-  "entrypoints": {
-    "main": ["dev.ringworld.platform.fabric.FabricRingWorldMod"],
-    "client": ["dev.ringworld.client.RingWorldClient"]
-  },
   "mixins": [
     "ringworld.mixins.json",
-    {"config": "ringworld.client.mixins.json", "environment": "client"}
+    {
+      "config": "ringworld.client.mixins.json",
+      "environment": "client"
+    }
   ],
-  "breaks": {"dhapisurface": "*"},
+  "accessWidener": "ringworld.ct",
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "${minecraft_version}",
-    "java": ">=25",
-    "fabric-api": "*"
+    "fabricloader": ">=0.20",
+    "minecraft": "${minecraft}"
   }
 }

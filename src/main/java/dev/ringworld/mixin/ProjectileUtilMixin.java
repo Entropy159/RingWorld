@@ -59,12 +59,13 @@ abstract class ProjectileUtilMixin {
      * candidate projection as the single-hit helper above.
      */
     @Inject(
-            method = "getManyEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;FLnet/minecraft/world/level/ClipContext$Block;Z)Ljava/util/Collection;",
+            method = "getManyEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;FLnet/minecraft/world/level/ClipContext$Block;ZZ)Ljava/util/Collection;",
             at = @At("HEAD"), cancellable = true)
     private static void ringworld$periodicPiercingCollisions(
             Level world, Entity source, Vec3 start, Vec3 end, AABB query,
             Predicate<Entity> predicate, float margin, ClipContext.Block shapeType,
-            boolean includeInside, CallbackInfoReturnable<Collection<EntityHitResult>> cir) {
+            boolean includeInside, boolean projectSurfaceHitLocation,
+            CallbackInfoReturnable<Collection<EntityHitResult>> cir) {
         if (!(world instanceof ServerLevel serverWorld)
                 || serverWorld.dimension() != Level.OVERWORLD) return;
 
@@ -92,7 +93,8 @@ abstract class ProjectileUtilMixin {
                     marginPoint, center, shapeType, ClipContext.Fluid.NONE, source));
             if (obstruction.getType() != HitResult.Type.MISS) center = obstruction.getLocation();
             hitbox.clip(marginPoint, center)
-                    .ifPresent(hit -> hits.add(new EntityHitResult(candidate, hit)));
+                    .ifPresent(hit -> hits.add(new EntityHitResult(
+                            candidate, projectSurfaceHitLocation ? hit : marginPoint)));
         }
         cir.setReturnValue(hits);
     }

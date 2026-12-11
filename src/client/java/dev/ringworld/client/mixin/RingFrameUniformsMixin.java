@@ -1,6 +1,6 @@
 package dev.ringworld.client.mixin;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ringworld.client.ClientRingState;
@@ -18,11 +18,11 @@ import dev.ringworld.client.render.RingSurfaceTextureRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.Identifier;
+import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.lwjgl.system.MemoryStack;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -36,8 +36,15 @@ abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyViewSourc
     @Unique private static final Identifier RINGWORLD_WATER_STILL = Identifier.withDefaultNamespace("block/water_still");
     @Unique private static final Identifier RINGWORLD_WATER_FLOW = Identifier.withDefaultNamespace("block/water_flow");
 
+    @Unique private GpuBuffer ringworld$buffer;
+    @Unique private GpuBuffer ringworld$skyBuffer;
+    @Unique private final RingUniformCache ringworld$mainContents = new RingUniformCache(RINGWORLD_GLOBALS_SIZE);
+    @Unique private RingUniformCache ringworld$skyContents;
+
     @Unique
     private static void ringworld$waterBounds(Std140Builder builder, Minecraft client, Identifier texture, boolean active) {
+        // Resolve from the current atlas each update so resource reloads cannot
+        // leave stale UVs. Missing sprites disable matching instead of tagging others.
         var sprite = active ? client.getAtlasManager().getAtlasOrThrow(RINGWORLD_BLOCK_ATLAS).getSprite(texture) : null;
         if (sprite == null || !sprite.contents().name().equals(texture)) {
             builder.putVec4(-1.0F, -1.0F, -1.0F, -1.0F);
@@ -46,22 +53,17 @@ abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyViewSourc
         }
     }
 
-    @Unique private GpuBuffer ringworld$buffer;
-    @Unique private GpuBuffer ringworld$skyBuffer;
-    @Unique private final RingUniformCache ringworld$mainContents = new RingUniformCache(RINGWORLD_GLOBALS_SIZE);
-    @Unique private RingUniformCache ringworld$skyContents;
-
     @Inject(method = "<init>", at = @At("RETURN"))
     private void ringworld$allocateOwnUniforms(CallbackInfo ci) {
         ringworld$buffer = RenderSystem.getDevice().createBuffer(
                 () -> "RingWorld render uniforms", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
                 RINGWORLD_GLOBALS_SIZE);
-        dev.ringworld.client.render.RingRenderUniforms.publish(ringworld$buffer);
+        RingRenderUniforms.publish(ringworld$buffer);
     }
 
     @Inject(method = "close", at = @At("HEAD"))
     private void ringworld$closeOwnUniforms(CallbackInfo ci) {
-        dev.ringworld.client.render.RingRenderUniforms.clear(ringworld$buffer);
+        RingRenderUniforms.clear(ringworld$buffer);
         if (ringworld$buffer != null) ringworld$buffer.close();
         if (ringworld$skyBuffer != null) ringworld$skyBuffer.close();
     }
@@ -138,6 +140,7 @@ abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyViewSourc
                     // proxy detail transition and terrain reveal strength
                     .putVec4(profile == null ? 0.0F : (float)profile.detailStartBlocks(),
                             profile == null ? 0.0F : (float)profile.detailEndBlocks(),
+                            // Start clear; haze grows continuously beyond the handoff.
                             profile == null ? 0.0F : 1.0F,
                             profile == null ? 0.0F : (float)profile.revealFar())
                     // proxy haze policy and local curved-cloud fade start
@@ -165,7 +168,7 @@ abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyViewSourc
                     distortion == null ? 0.0F : (float)distortion.blendEnd(),
                     distortion == null ? 0.0F : (float)distortion.referenceRadius());
             builder.putVec4(geometry == null ? 0F : (float)geometry.wrapX(eye.x), (float)eye.z,
-                    dev.ringworld.client.render.RingSurfaceTextureRenderer.waterSurface() == null ? 0F : 1F, 0F);
+                    RingSurfaceTextureRenderer.waterSurface() == null ? 0F : 1F, 0F);
             var data = builder.get();
             if (!contents.matches(data)) {
                 dev.ringworld.client.render.RingSurfaceGpu.writeBuffer(buffer.slice(), data.duplicate());

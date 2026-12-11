@@ -1,6 +1,7 @@
 package dev.ringworld.client.mixin.compat;
 
-import static org.lwjgl.opengl.GL20.*;
+//? if iris {
+/*import static org.lwjgl.opengl.GL20.*;
 
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.RingDistortionTuning;
@@ -59,3 +60,4 @@ abstract class IrisPackProjectionUniforms {
         ringworld$worldTop = worldTop;
     }
 }
+*///?}

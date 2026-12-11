@@ -509,7 +509,7 @@ public final class RingTerrainAtlasServer {
     static Path legacyCachePath(Path worldRoot) { return RingAtlasPregenerationService.legacyCachePath(worldRoot); }
 
     private static int control(ServerLevel world, AtlasPregenerationAction action,
-                               net.minecraft.commands.CommandSourceStack source) {
+                               CommandSourceStack source) {
         if (world == null) {
             source.sendFailure(Component.literal("RingWorld Overworld is unavailable"));
             return 0;

@@ -50,6 +50,30 @@ abstract class ChunkGeneratorMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "doCreateBiomes", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/chunk/ChunkAccess;fillBiomesFromNoise(Lnet/minecraft/world/level/biome/BiomeResolver;)V"))
+    private void ringworld$riverBiome(ChunkAccess chunk, net.minecraft.world.level.biome.BiomeResolver resolver,
+            net.minecraft.world.level.levelgen.blending.Blender blender,
+            net.minecraft.world.level.levelgen.RandomState state, ChunkAccess originalChunk) {
+        RingWorldGeneratorAccess access = ringworld$access();
+        if (access == null || access.ringworld$getGeometry() == null
+                || !access.ringworld$getGenerationSettings().continuousRiver()) {
+            chunk.fillBiomesFromNoise(resolver);
+            return;
+        }
+        var river = ((ChunkGenerator)(Object)this).getBiomeSource().possibleBiomes().stream()
+                .filter(holder -> holder.is(net.minecraft.world.level.biome.Biomes.RIVER))
+                .findFirst().orElse(null);
+        if (river == null) {
+            chunk.fillBiomesFromNoise(resolver);
+            return;
+        }
+        var macro = new dev.ringworld.world.RingMacroTerrain(access.ringworld$getGeometry(),
+                state.seed(), access.ringworld$getGenerationSettings());
+        chunk.fillBiomesFromNoise((x, y, z) -> macro.riverInfluence(x << 2, z << 2) >= 0.72
+                ? river : resolver.getNoiseBiome(x, y, z));
+    }
+
     private RingWorldGeneratorAccess ringworld$access() {
         return (Object) this instanceof RingWorldGeneratorAccess access ? access : null;
     }

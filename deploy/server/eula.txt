@@ -1,2 +1,0 @@
-# Read https://aka.ms/MinecraftEULA before starting the server.
-eula=false

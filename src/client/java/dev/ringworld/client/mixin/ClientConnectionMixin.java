@@ -37,7 +37,7 @@ abstract class ClientConnectionMixin {
                     action.getDirection(), action.getSequence());
         }
         if (packet instanceof ServerboundUseItemOnPacket interaction) {
-            BlockHitResult hit = interaction.getHitResult();
+            BlockHitResult hit = interaction.hitResult();
             Vec3 hitPosition = hit.getLocation();
             RingInteractionCoordinates.CanonicalBlockHit canonical =
                     RingInteractionCoordinates.canonicalizeBlockHit(
@@ -47,12 +47,10 @@ abstract class ClientConnectionMixin {
                     hit.getDirection(), new BlockPos(canonical.blockX(),
                             hit.getBlockPos().getY(), hit.getBlockPos().getZ()),
                     hit.isInside(), hit.isWorldBorderHit());
-            return new ServerboundUseItemOnPacket(interaction.getHand(), canonicalHit, interaction.getSequence());
+            return new ServerboundUseItemOnPacket(interaction.hand(), canonicalHit, interaction.sequence());
         }
         if (packet instanceof ServerboundSignUpdatePacket sign) {
-            String[] lines = sign.getLines();
-            return new ServerboundSignUpdatePacket(canonical(sign.getPos(), geometry), sign.isFrontText(),
-                    lines[0], lines[1], lines[2], lines[3]);
+            return new ServerboundSignUpdatePacket(canonical(sign.pos(), geometry), sign.lines(), sign.slot());
         }
         if (packet instanceof ServerboundPickItemFromBlockPacket pick) {
             return new ServerboundPickItemFromBlockPacket(canonical(pick.pos(), geometry), pick.includeData());

@@ -960,7 +960,7 @@ final class RingWorldExtendedMultiplayerTest {
 
     private static boolean connectedChestState(BlockState state) {
         return state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE)
-                != net.minecraft.world.level.block.state.properties.ChestType.SINGLE;
+                != ChestType.SINGLE;
     }
 
     private static BlockPos chestPos() { return new BlockPos(0, 120, -3); }

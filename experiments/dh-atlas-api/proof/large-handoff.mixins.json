@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "rwqa",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["LargeView", "SeenDraw"],
-  "injectors": {"defaultRequire": 1}
-}

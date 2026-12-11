@@ -25,27 +25,27 @@ import net.minecraft.world.phys.AABB;
 abstract class EntityTrackingSectionMixin<T extends EntityAccess> {
     @Shadow @Final private ClassInstanceMultiMap<T> storage;
 
-    @Inject(method = "getEntities(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/AbortableIterationConsumer$Continuation;",
+    @Inject(method = "getEntities(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/Continuation;",
             at = @At("HEAD"), cancellable = true)
     private void ringworld$canonicalBounds(AABB box, AbortableIterationConsumer<T> consumer,
-                                           CallbackInfoReturnable<AbortableIterationConsumer.Continuation> cir) {
+                                           CallbackInfoReturnable<net.minecraft.util.Continuation> cir) {
         RingTopology topology = topology();
         if (topology == null) return;
         for (T entity : storage) {
             if (topology.canonicalBox(entity.getBoundingBox()).intersects(box)
                     && consumer.accept(entity).shouldAbort()) {
-                cir.setReturnValue(AbortableIterationConsumer.Continuation.ABORT);
+                cir.setReturnValue(net.minecraft.util.Continuation.ABORT);
                 return;
             }
         }
-        cir.setReturnValue(AbortableIterationConsumer.Continuation.CONTINUE);
+        cir.setReturnValue(net.minecraft.util.Continuation.CONTINUE);
     }
 
-    @Inject(method = "getEntities(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/AbortableIterationConsumer$Continuation;",
+    @Inject(method = "getEntities(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/Continuation;",
             at = @At("HEAD"), cancellable = true)
     private <U extends T> void ringworld$canonicalTypedBounds(EntityTypeTest<T, U> type, AABB box,
                                                               AbortableIterationConsumer<? super U> consumer,
-                                                              CallbackInfoReturnable<AbortableIterationConsumer.Continuation> cir) {
+                                                              CallbackInfoReturnable<net.minecraft.util.Continuation> cir) {
         RingTopology topology = topology();
         if (topology == null) return;
         Collection<? extends T> matches = storage.find(type.getBaseClass());
@@ -53,11 +53,11 @@ abstract class EntityTrackingSectionMixin<T extends EntityAccess> {
             U typed = type.tryCast(entity);
             if (typed != null && topology.canonicalBox(entity.getBoundingBox()).intersects(box)
                     && consumer.accept(typed).shouldAbort()) {
-                cir.setReturnValue(AbortableIterationConsumer.Continuation.ABORT);
+                cir.setReturnValue(net.minecraft.util.Continuation.ABORT);
                 return;
             }
         }
-        cir.setReturnValue(AbortableIterationConsumer.Continuation.CONTINUE);
+        cir.setReturnValue(net.minecraft.util.Continuation.CONTINUE);
     }
 
     private RingTopology topology() {

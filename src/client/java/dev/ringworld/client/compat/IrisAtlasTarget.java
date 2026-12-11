@@ -1,6 +1,7 @@
 package dev.ringworld.client.compat;
 
-import static org.lwjgl.opengl.GL11.*;
+//? if iris {
+/*import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL30.*;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -12,11 +13,10 @@ import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.pipeline.programs.ShaderKey;
 
-/**
+/^*
  * Draws the already shaded Atlas into the pack’s lit scene before translucent terrain.
- */
+ ^/
 public final class IrisAtlasTarget {
-
     private static boolean reported;
 
     private IrisAtlasTarget() {}
@@ -146,3 +146,4 @@ public final class IrisAtlasTarget {
                 GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
     }
 }
+*///?}

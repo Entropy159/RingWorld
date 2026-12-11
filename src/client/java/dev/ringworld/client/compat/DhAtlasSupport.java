@@ -10,25 +10,41 @@ public final class DhAtlasSupport {
     private DhAtlasSupport() {}
 
     public static void initialize(boolean dhLoaded) {
-        enabled = dhLoaded && DhTerrainSource.register();
+        //? if dh {
+        /*enabled = dhLoaded && DhTerrainSource.register();
+        *///?}
     }
 
     public static RingTerrainAtlas select() {
         var atlas = ClientRingState.terrainAtlas();
-        return enabled ? DhTerrainSource.select(atlas) : atlas;
+        //? if dh {
+        /*return enabled ? DhTerrainSource.select(atlas) : atlas;
+        *///?} else {
+        return atlas;
+        //?}
     }
 
     public static RingTerrainAtlas displayedSource() {
         var atlas = ClientRingState.terrainAtlas();
-        return enabled ? DhTerrainSource.displayedSource(atlas) : atlas;
+        //? if dh {
+        /*return enabled ? DhTerrainSource.displayedSource(atlas) : atlas;
+        *///?} else {
+        return atlas;
+        //?}
     }
 
     public static int revision() {
         int revision = ClientRingState.terrainAtlasRevision();
-        return enabled ? DhTerrainSource.revision(revision) : revision;
+        //? if dh {
+        /*return enabled ? DhTerrainSource.revision(revision) : revision;
+        *///?} else {
+        return revision;
+        //?}
     }
 
     public static void clear() {
-        if (enabled) DhTerrainSource.clear();
+        //? if dh {
+        /*if (enabled) DhTerrainSource.clear();
+        *///?}
     }
 }

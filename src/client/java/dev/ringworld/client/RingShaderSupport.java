@@ -1,6 +1,8 @@
 package dev.ringworld.client;
 
-import dev.ringworld.client.compat.IrisAtlasTarget;
+//? if iris {
+/*import dev.ringworld.client.compat.IrisAtlasTarget;
+*///?}
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,24 +42,42 @@ public final class RingShaderSupport {
 
     public static String summary() {
         if (!enabled()) return "RingWorld shader support is off for this client.";
-        return detected && IrisAtlasTarget.active()
+        //? if iris {
+        /*return detected && IrisAtlasTarget.active()
                 ? "RingWorld shader support is on. Shader pack detected."
                 : "RingWorld shader support is on. Waiting for a shader pack.";
+        *///?} else {
+        return "RingWorld shader support was disabled during build.";
+        //?}
     }
 
     static String activePackName() {
-        return detected ? IrisAtlasTarget.activePackName() : null;
+        //? if iris {
+        /*return detected ? IrisAtlasTarget.activePackName() : null;
+        *///?} else {
+        return null;
+        //?}
     }
 
     public static boolean useDeferredAtlas() {
-        return detected && enabled() && IrisAtlasTarget.canDefer();
+        //? if iris {
+        /*return detected && enabled() && IrisAtlasTarget.canDefer();
+        *///?} else {
+        return false;
+        //?}
     }
 
     public static long bindAtlas(int mainColor) {
-        return detected && enabled() ? IrisAtlasTarget.bind(mainColor) : 0;
+        //? if iris {
+        /*return detected && enabled() ? IrisAtlasTarget.bind(mainColor) : 0;
+        *///?} else {
+        return 0;
+        //?}
     }
 
     public static void restoreAtlas(long original) {
-        if (original != 0) IrisAtlasTarget.restore(original);
+        //? if iris {
+        /*if (original != 0) IrisAtlasTarget.restore(original);
+        *///?}
     }
 }

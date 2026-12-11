@@ -1,71 +1,44 @@
+# gradle
+
 .gradle/
 build/
-neoforge/build/
-neoforge/run-*/
-run/
-run-multiplayer/
-run-layout-switch/
-run-production-projection/
-run-production-visual-parity/
-run-production-lifecycle/
-run-production-visual-parity/
-run-curved-object-capture/
-run-atlas-ui/
-run-creation-ui/
-run-atlas-release-gate/
-run-stronghold-test/
-run-headless-prewarm/
-run-raid-seam/
-logs/
-dist/
-.codex-tmp/
-ringworld-*.jar
-.DS_Store
+out/
+classes/
+
+# eclipse
+
+*.launch
+
+# idea
+
 .idea/
-.vscode/
-.settings/
-.project
-.classpath
 *.iml
-__pycache__/
-.pytest_cache/
-.coverage
-htmlcov/
-*.tmp
-*.orig
+*.ipr
+*.iws
 
-# Local scratch and staging output
-work/
-deploy/meridian-regeneration-staging/
+# vscode
 
-# Minecraft and launcher runtime state
-.prism-data/
-accounts.json
-/crash-reports/
-/saves/
-/world/
-/world-*/
-/run-map-compass-capture/
-*.log
-hs_err_pid*
+.settings/
+.vscode/
+bin/
+.classpath
+.project
 
-# Local credentials and signing material
+# macos
+
+*.DS_Store
+
+# fabric
+
+run/
+
+# java
+
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# dotenv
+
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-*.p12
-*.pfx
-*.jks
-*.keystore
-
-# A deployed server.properties may contain an RCON password. Version only the
-# blank example under deploy/server/.
-deploy/server/server.properties
-
-/run-preview-handoff/
-
-/run-atlas-fidelity-gallery/
-
-/run-atlas-fidelity-gallery-double/

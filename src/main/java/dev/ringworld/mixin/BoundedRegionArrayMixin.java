@@ -23,6 +23,13 @@ abstract class BoundedRegionArrayMixin {
         ringworld$circumferenceChunks = RingRegionContext.activeCircumferenceChunks();
     }
 
+    // 26.3 maps generation holders into a new cache after the loader scope ends.
+    @Inject(method = "map", at = @At("RETURN"))
+    private void ringworld$preservePeriodicityOnMappedCache(
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<StaticCache2D<?>> cir) {
+        ((BoundedRegionArrayMixin)(Object)cir.getReturnValue()).ringworld$circumferenceChunks = ringworld$circumferenceChunks;
+    }
+
     @ModifyVariable(method = {"get", "contains"}, at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private int ringworld$projectPeriodicXIntoRegion(int x) {
         int circumference = ringworld$circumferenceChunks;

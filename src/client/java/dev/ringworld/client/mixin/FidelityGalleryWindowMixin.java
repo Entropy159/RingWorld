@@ -1,22 +1,16 @@
 package dev.ringworld.client.mixin;
-
 import com.mojang.blaze3d.platform.Window;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLVideo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-/** Opt-in unattended test window: render without showing or activating a desktop window. */
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+/** Opt-in test windows are hidden before SDL can show or activate them. */
 @Mixin(Window.class)
 abstract class FidelityGalleryWindowMixin {
-    @Inject(method = "createGlfwWindow", at = @At(value = "INVOKE",
-            target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
-    private static void ringworld$backgroundGallery(CallbackInfoReturnable<Long> cir) {
-        if (!Boolean.getBoolean("ringworld.fidelityGallery")
-                && !Boolean.getBoolean("ringworld.backgroundTestWindow")) return;
-        GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
-        GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
-        GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
+    @ModifyArg(method = "createWindow", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/renderpearl/api/device/GpuBackend;createWindow(Ljava/lang/String;IIJ)J"), index = 3)
+    private long ringworld$backgroundGallery(long flags) {
+        return Boolean.getBoolean("ringworld.fidelityGallery") || Boolean.getBoolean("ringworld.backgroundTestWindow")
+                ? flags | SDLVideo.SDL_WINDOW_HIDDEN | SDLVideo.SDL_WINDOW_NOT_FOCUSABLE : flags;
     }
 }

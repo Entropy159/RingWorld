@@ -1,10 +1,10 @@
 package dev.ringworld.client.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
@@ -25,7 +25,7 @@ public final class RingRenderUniforms {
         var surface = RingSurfaceTextureRenderer.waterSurface();
         // A valid binding is required even in a vanilla world, where the shader never samples it.
         if (surface == null) surface = Minecraft.getInstance().gameRenderer.levelLightmap();
-        pass.bindTexture("RingWorldSurface", surface, RenderSystem.getSamplerCache().getSampler(
+        pass.setUniform("RingWorldSurface", surface, RenderSystem.getSamplerCache().getSampler(
                 AddressMode.REPEAT, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, true));
     }
 }

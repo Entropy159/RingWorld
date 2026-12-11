@@ -7,7 +7,6 @@ import dev.ringworld.world.RingTerrainAtlas;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 
 /**
@@ -197,10 +196,8 @@ public final class RingVisualParityCaptureClient {
             double nextX = Math.min(seamBoundary + 2.0, currentX + 0.25);
             previousSeamX = currentX;
             client.player.setPos(nextX, client.player.getY(), client.player.getZ());
-            client.getConnection().send(new ServerboundMovePlayerPacket.PosRot(
-                    nextX, client.player.getY(), client.player.getZ(),
-                    client.player.getYRot(), client.player.getXRot(),
-                    client.player.onGround(), client.player.horizontalCollision));
+            // Vanilla sends this pose on the next client tick. A second
+            // position packet in the same tick is invalid in 26.3.
             return false;
         }
 

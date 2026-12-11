@@ -1,6 +1,7 @@
 package dev.ringworld.client.mixin.compat;
 
-import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
+//? if iris {
+/*import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
 import net.irisshaders.iris.pipeline.programs.ExtendedShader;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,3 +15,4 @@ public interface IrisPackTargetAccess {
     @Accessor("writingToBeforeTranslucent")
     GlFramebuffer ringworld$opaqueFramebuffer();
 }
+*///?}

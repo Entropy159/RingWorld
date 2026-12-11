@@ -1,12 +1,18 @@
 package dev.ringworld.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
 import com.mojang.math.Axis;
-import dev.ringworld.client.RingMinecraftClientAccess;
 import dev.ringworld.client.render.RingSurfaceTextureRenderer;
-import dev.ringworld.client.render.RingSkyTarget;
 import dev.ringworld.client.render.RingSkyView;
-import net.minecraft.client.Minecraft;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingSkyCycle;
 import dev.ringworld.world.RingSkyProfile;
@@ -16,14 +22,12 @@ import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.world.level.MoonPhase;
 import org.joml.Vector4f;
-import org.joml.Vector4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Group;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -31,8 +35,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Fixed toned sun plus the active texture-backed complete-ring surface. */
 @Mixin(SkyRenderer.class)
 abstract class SkyRenderingMixin {
+    @Shadow @Final private RenderTarget renderTarget;
     @Invoker("renderSun")
-    protected abstract void ringworld$invokeRenderSun(float alpha, PoseStack matrices);
+    protected abstract void ringworld$invokeRenderSun(RenderPass pass, float alpha, PoseStack matrices);
 
     @Unique private RingSkyView ringworld$centeredSunView;
 
@@ -50,16 +55,16 @@ abstract class SkyRenderingMixin {
         // cluster below one side appears overhead on the opposite side.
         state.starAngle = RingSkyCycle.starFieldAngleRadians(
                 geometry, camera.position().x);
-        state.sunriseAndSunsetColor = 0;
+        state.sunriseAndSunsetColor = new Vector4f();
         RingSkyProfile skyProfile = view.profile();
         switch (skyProfile.backdrop()) {
             case ATMOSPHERE -> { }
             case NIGHT -> {
-                state.skyColor = 0x050810;
+                state.skyColor = new org.joml.Vector3f(5/255f, 8/255f, 16/255f);
                 state.starBrightness = Math.max(state.starBrightness, 0.88F);
             }
             case VOID -> {
-                state.skyColor = 0x010103;
+                state.skyColor = new org.joml.Vector3f(1/255f, 1/255f, 3/255f);
                 state.starBrightness = 0.0F;
             }
         }
@@ -75,13 +80,13 @@ abstract class SkyRenderingMixin {
     }
 
     @Inject(method = "renderMoon", at = @At("HEAD"), cancellable = true)
-    private void ringworld$hideMoon(MoonPhase phase, float alpha, PoseStack matrices,
+    private void ringworld$hideMoon(RenderPass pass, MoonPhase phase, float alpha, PoseStack matrices,
                                     CallbackInfo ci) {
         if (RingSkyView.current() != null) ci.cancel();
     }
 
     @Inject(method = "renderSun", at = @At("HEAD"), cancellable = true)
-    private void ringworld$hideCameraRelativeSun(float alpha, PoseStack matrices,
+    private void ringworld$hideCameraRelativeSun(RenderPass pass, float alpha, PoseStack matrices,
                                                   CallbackInfo ci) {
         RingSkyView view = RingSkyView.current();
         if (view != null && view != ringworld$centeredSunView) {
@@ -89,22 +94,17 @@ abstract class SkyRenderingMixin {
         }
     }
 
-    @ModifyConstant(method = "renderSun", constant = @Constant(floatValue = 30.0F), require = 2)
+    @ModifyConstant(method = "renderSun", constant = @Constant(floatValue = 30.0F), require = 1)
     private float ringworld$shrinkCenteredSun(float vanillaHalfWidth) {
         RingSkyView view = RingSkyView.current();
         return view != null && view == ringworld$centeredSunView
                 ? view.profile().lightSource().halfWidth() : vanillaHalfWidth;
     }
 
-    @Group(name = "ringworldSunTint", min = 1, max = 1)
-    @ModifyArg(
-            method = "renderSun",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
-            index = 1,
-            require = 0)
-    private Vector4fc ringworld$tintCenteredSun(Vector4fc vanillaColor) {
+    @ModifyArg(method = "renderSun", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/DynamicGpuData;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Vector4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"),
+            index = 1)
+    private Vector4f ringworld$tintCenteredSun(Vector4f vanillaColor) {
         RingSkyView view = RingSkyView.current();
         if (view == null || view != ringworld$centeredSunView) {
             return vanillaColor;
@@ -118,39 +118,35 @@ abstract class SkyRenderingMixin {
                                 == RingSkyProfile.LightSource.LARGE ? 0.72F : 1.0F));
     }
 
-    @Group(name = "ringworldSunTint", min = 1, max = 1)
-    @ModifyArg(method = "renderSun", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Vector4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
-            index = 1, require = 0)
-    private Vector4f ringworld$tintCenteredSun26_2(Vector4f vanillaColor) {
-        return new Vector4f(ringworld$tintCenteredSun(vanillaColor));
-    }
-
-    @Inject(method = "renderSunMoonAndStars", at = @At("TAIL"))
-    private void ringworld$renderRingAndSun(PoseStack matrices, float sunAngle,
-                                            float moonAngle, float starAngle,
-                                            MoonPhase moonPhase, float alpha,
-                                            float starBrightness, CallbackInfo ci) {
+    // 26.3 batches vanilla sky draws in one pass. Wait until it has closed
+    // before the Atlas uploads/draws and the final centered sun pass.
+    @Inject(method = "render", at = @At("TAIL"))
+    private void ringworld$renderRingAndSun(GpuBufferSlice skyFog, SkyRenderState state,
+                                           CallbackInfo ci) {
+        PoseStack matrices = new PoseStack();
+        float alpha = state.rainBrightness;
         RingSkyView view = RingSkyView.current();
         if (view == null) return;
 
-        var target = this instanceof RingSkyTarget sky ? sky.ringworld$skyTarget()
-                : RingMinecraftClientAccess.mainRenderTarget(Minecraft.getInstance());
-        RingSurfaceTextureRenderer.render(target, matrices, view, alpha);
+        RingSurfaceTextureRenderer.render(renderTarget, matrices, view, alpha);
 
         // Vanilla drew stars after its first sun. The ring covers those stars
         // but stays behind the central star, so redraw the fixed sun once.
         if (view.profile().lightSource() != RingSkyProfile.LightSource.NONE) {
             matrices.pushPose();
-            matrices.mulPose(Axis.XP.rotation(view.starTilt()));
-            matrices.mulPose(Axis.YP.rotationDegrees(-90.0F));
+            matrices.rotate(Axis.XP.rotation(view.starTilt()));
+            matrices.rotate(Axis.YP.rotationDegrees(-90.0F));
             RingSkyView previous = ringworld$centeredSunView;
             ringworld$centeredSunView = view;
-            try {
-                ringworld$invokeRenderSun(alpha, matrices);
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            try (RenderPass pass = encoder.createRenderPass(() -> "RingWorld centered sun",
+                    renderTarget.getColorTextureView(), Optional.empty(),
+                    renderTarget.getDepthTextureView(), OptionalDouble.empty())) {
+                ringworld$invokeRenderSun(pass, alpha, matrices);
             } finally {
                 ringworld$centeredSunView = previous;
             }
+            encoder.submit();
             matrices.popPose();
         }
     }

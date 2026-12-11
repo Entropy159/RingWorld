@@ -97,7 +97,7 @@ abstract class ChunkGeneratorLocateMixin {
                         ChunkAccess chunk = world.getChunk(
                                 chunkX, chunkZ, ChunkStatus.STRUCTURE_STARTS);
                         StructureStart start = manager.getStartForStructure(
-                                SectionPos.bottomOf(chunk), structure.value(), chunk);
+                                structure.value(), chunk);
                         if (start == null || !start.isValid()) continue;
                         if (skipKnownStructures) {
                             if (!start.canBeReferenced()) continue;
@@ -172,7 +172,7 @@ abstract class ChunkGeneratorLocateMixin {
         ChunkAccess chunk = world.getChunk(
                 candidateChunk.x(), candidateChunk.z(), ChunkStatus.STRUCTURE_STARTS);
         StructureStart start = manager.getStartForStructure(
-                SectionPos.bottomOf(chunk), monument.value(), chunk);
+                monument.value(), chunk);
         if (start == null || !start.isValid()) return null;
         if (skipKnownStructures) {
             if (!start.canBeReferenced()) return null;

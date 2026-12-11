@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "dev.ringworld.client.mixin",
+  "compatibilityLevel": "${java}",
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -111,7 +111,7 @@ public final class SodiumTerrainShaders {
         }
         // Definitions must precede calculateFinalColor as well as main, while
         // the renderer's own includes retain their normal preprocessing order.
-        var imports = java.util.regex.Pattern.compile("(?m)^#(?:import|moj_import|include) .*\\R").matcher(source);
+        var imports = Pattern.compile("(?m)^#(?:import|moj_import|include) .*\\R").matcher(source);
         int end = -1;
         while (imports.find()) end = imports.end();
         if (end < 0) throw new IllegalStateException("Missing Sodium shader imports");

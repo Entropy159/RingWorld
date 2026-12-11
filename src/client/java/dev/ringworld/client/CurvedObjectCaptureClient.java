@@ -315,7 +315,7 @@ public final class CurvedObjectCaptureClient {
         if (zombie != null) {
             zombie.setPos(80.5, 120.0, 2.0);
             zombie.setNoAi(true);
-            zombie.setInvulnerable(true);
+            dev.ringworld.world.RingMinecraftFixtureAccess.invulnerable(zombie, true);
             zombie.setPersistenceRequired();
             world.addFreshEntity(zombie);
         }

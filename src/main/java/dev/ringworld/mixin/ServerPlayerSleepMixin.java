@@ -30,9 +30,9 @@ abstract class ServerPlayerSleepMixin {
     }
 
     @Inject(method = "startSleeping", at = @At("TAIL"))
-    private void ringworld$alignMovementAfterSleeping(BlockPos bedPos, CallbackInfo ci) {
+    private void ringworld$alignMovementAfterSleeping(BlockPos bedPos, CallbackInfoReturnable<Boolean> cir) {
         ServerPlayer player = (ServerPlayer) (Object) this;
-        if (player.level().dimension() == Level.OVERWORLD
+        if (cir.getReturnValue() && player.level().dimension() == Level.OVERWORLD
                 && player.connection instanceof RingPlayerMovementAccess access) {
             access.ringworld$resetPlayerMovementBaselines();
         }

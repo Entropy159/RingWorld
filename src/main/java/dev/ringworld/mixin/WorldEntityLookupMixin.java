@@ -54,8 +54,8 @@ abstract class WorldEntityLookupMixin {
             getEntities().get(filter, window, entity -> {
                 if (seen.add(entity) && predicate.test(entity)) result.add(entity);
                 return result.size() >= limit
-                        ? net.minecraft.util.AbortableIterationConsumer.Continuation.ABORT
-                        : net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINUE;
+                        ? net.minecraft.util.Continuation.ABORT
+                        : net.minecraft.util.Continuation.CONTINUE;
             });
             if (result.size() >= limit) break;
         }

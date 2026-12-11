@@ -1,6 +1,7 @@
 package dev.ringworld.client.mixin.compat;
 
-import com.llamalad7.mixinextras.sugar.Local;
+//? if iris {
+/*import com.llamalad7.mixinextras.sugar.Local;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
@@ -85,3 +86,4 @@ abstract class IrisPackTerrainProjection {
         return vertex;
     }
 }
+*///?}

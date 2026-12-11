@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Canonicalizes positions committed by a seam-crossing worldgen region. */
@@ -37,6 +38,19 @@ abstract class ChunkRegionMixin {
         if (geometry == null) return;
         ((RingTickSchedulerAccess) blockTicks).ringworld$setGeometry(geometry);
         ((RingTickSchedulerAccess) fluidTicks).ringworld$setGeometry(geometry);
+    }
+
+    @Redirect(method = "<init>", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/StaticCache2D;map(Lnet/minecraft/util/StaticCache2D$MappingFunction;)Lnet/minecraft/util/StaticCache2D;"))
+    private net.minecraft.util.StaticCache2D<ChunkAccess> ringworld$mapPeriodicGenerationCache(
+            net.minecraft.util.StaticCache2D<net.minecraft.server.level.GenerationChunkHolder> cache,
+            net.minecraft.util.StaticCache2D.MappingFunction<net.minecraft.server.level.GenerationChunkHolder, ChunkAccess> mapping,
+            ServerLevel world, net.minecraft.util.StaticCache2D<net.minecraft.server.level.GenerationChunkHolder> originalCache,
+            net.minecraft.world.level.chunk.status.ChunkStep step, ChunkAccess centralChunk) {
+        if (world.dimension() != Level.OVERWORLD) return cache.map(mapping);
+        RingGeometry geometry = RingWorldServer.geometryFor(world);
+        return cache.map((holder, x, z) -> mapping.apply(holder,
+                RingChunkCoordinates.nearestImageChunkX(x, centralChunk.getPos().x(), geometry), z));
     }
 
     @ModifyVariable(

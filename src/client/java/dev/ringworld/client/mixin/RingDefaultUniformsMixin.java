@@ -1,6 +1,6 @@
 package dev.ringworld.client.mixin;
 
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ringworld.client.render.RingRenderUniforms;
 import org.spongepowered.asm.mixin.Mixin;

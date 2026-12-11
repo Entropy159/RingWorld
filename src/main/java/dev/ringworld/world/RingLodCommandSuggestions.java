@@ -44,8 +44,8 @@ public final class RingLodCommandSuggestions {
             for (String action : new String[]{"on", "off", "show"})
                 distortion.then(LiteralArgumentBuilder.<S>literal(action).executes(context -> 0));
             distortion.then(LiteralArgumentBuilder.<S>literal("distance").then(
-                    com.mojang.brigadier.builder.RequiredArgumentBuilder.<S, Integer>argument("chunks",
-                            com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
+                    RequiredArgumentBuilder.<S, Integer>argument("chunks",
+                            IntegerArgumentType.integer(1, 8))
                             .executes(context -> 0)));
             dispatcher.register(LiteralArgumentBuilder.<S>literal("ringworld").then(distortion));
         }
