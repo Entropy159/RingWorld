@@ -14,6 +14,22 @@ result = [
   "maven.modrinth:VSNURh3q:uJXIGMNg"
 ]
 
+[[mc-worlds]]
+key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
+result = [
+  # https://modrinth.com/project/rDdf0tz6/version/fR2DyE8A
+  "maven.modrinth:rDdf0tz6:fR2DyE8A"
+]
+
+[[mc-worlds]]
+key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ], depth = 1, types = [ "REQUIRED" ] }
+result = [
+  # https://modrinth.com/project/P7dR8mSH/version/nhe4QKNC
+  "maven.modrinth:P7dR8mSH:nhe4QKNC",
+  # https://modrinth.com/project/rDdf0tz6/version/fR2DyE8A
+  "maven.modrinth:rDdf0tz6:fR2DyE8A"
+]
+
 [[sodium]]
 key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
 result = [

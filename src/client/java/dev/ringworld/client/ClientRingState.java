@@ -10,6 +10,8 @@ import dev.ringworld.world.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -28,6 +30,7 @@ import java.util.function.Consumer;
  */
 public final class ClientRingState {
     private static volatile RingGeometry geometry;
+    private static volatile ResourceKey<Level> dimension;
     private static volatile int wallHeightBlocks;
     private static volatile int surfaceReferenceY;
     private static volatile int terrainNoiseMapping;
@@ -77,32 +80,9 @@ public final class ClientRingState {
         cacheDirectory = directory.toAbsolutePath().normalize();
     }
 
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, long newLayoutFingerprint) {
-        set(newGeometry, newWallHeightBlocks, newSurfaceReferenceY, dev.ringworld.world.RingTerrainNoiseMapping.CURRENT, newLayoutFingerprint);
-    }
-
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, long newLayoutFingerprint) {
-        set(newGeometry, newWallHeightBlocks, newSurfaceReferenceY, newTerrainNoiseMapping, RingWallStyle.LEGACY, RingSkyProfile.DEFAULT, newLayoutFingerprint);
-    }
-
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, long newLayoutFingerprint) {
-        set(newGeometry, newWallHeightBlocks, newSurfaceReferenceY, newTerrainNoiseMapping, newWallStyle, RingSkyProfile.DEFAULT, newLayoutFingerprint);
-    }
-
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, RingSkyProfile newSkyProfile, long newLayoutFingerprint) {
-        set(newGeometry, newWallHeightBlocks, newSurfaceReferenceY, newTerrainNoiseMapping, newWallStyle, newSkyProfile, 0L, newLayoutFingerprint);
-    }
-
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, RingSkyProfile newSkyProfile, long newGeneratorSeed, long newLayoutFingerprint) {
-        set(newGeometry, newWallHeightBlocks, newSurfaceReferenceY, newTerrainNoiseMapping, newWallStyle, newSkyProfile, newGeneratorSeed, RingWorldSettings.FORMAT_VERSION, newLayoutFingerprint);
-    }
-
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, RingSkyProfile newSkyProfile, long newGeneratorSeed, int newSettingsFormatVersion, long newLayoutFingerprint) {
-        set(newGeometry, newWallHeightBlocks, newSurfaceReferenceY, newTerrainNoiseMapping, newWallStyle, newSkyProfile, RingWorldGenerationSettings.DEFAULT, newGeneratorSeed, newSettingsFormatVersion, newLayoutFingerprint);
-    }
-
-    public static void set(RingGeometry newGeometry, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, RingSkyProfile newSkyProfile, RingWorldGenerationSettings newGenerationSettings, long newGeneratorSeed, int newSettingsFormatVersion, long newLayoutFingerprint) {
+    public static void set(RingGeometry newGeometry, ResourceKey<Level> newDimension, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, RingSkyProfile newSkyProfile, RingWorldGenerationSettings newGenerationSettings, long newGeneratorSeed, int newSettingsFormatVersion, long newLayoutFingerprint) {
         geometry = newGeometry;
+        dimension = newDimension;
         wallHeightBlocks = newWallHeightBlocks;
         surfaceReferenceY = newSurfaceReferenceY;
         terrainNoiseMapping = RingTerrainNoiseMapping.requireSupported(newTerrainNoiseMapping);
@@ -155,6 +135,10 @@ public final class ClientRingState {
         return geometry != null && RingWorldApi.isRingWorld(world) ? geometry : null;
     }
 
+    public static ResourceKey<Level> dimension() {
+        return dimension;
+    }
+
     public static int wallHeightBlocks() {
         return wallHeightBlocks;
     }
@@ -165,10 +149,6 @@ public final class ClientRingState {
 
     public static int terrainNoiseMapping() {
         return terrainNoiseMapping;
-    }
-
-    public static int settingsFormatVersion() {
-        return settingsFormatVersion;
     }
 
     public static RingWallStyle wallStyle() {
@@ -228,23 +208,6 @@ public final class ClientRingState {
         cameraPosition = next;
     }
 
-    @Nullable
-    public static RingPosition cameraPosition() {
-        return cameraPosition;
-    }
-
-    public static long cameraSeamCrossings() {
-        return cameraSeamCrossings;
-    }
-
-    public static void recordSeamCorrectionPacket() {
-        seamCorrectionPackets++;
-    }
-
-    public static long seamCorrectionPackets() {
-        return seamCorrectionPackets;
-    }
-
     private static final ExecutorService CACHE_READER = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("RingWorld Atlas cache reader").factory());
 
     /**
@@ -253,12 +216,13 @@ public final class ClientRingState {
     public static void installTerrainAtlas(RingTerrainAtlasMetadataPayload metadata, Consumer<Boolean> requestTiles) {
         RingGeometry current = geometry;
         if (current == null || metadata.tileSize() != RingTerrainAtlas.TILE_SIZE || metadata.revision() < 0L) return;
-        var empty = new RingTerrainAtlas(current, metadata.worldHash(), metadata.sampleStep());
+        var empty = new RingTerrainAtlas(current, metadata.dimension(), metadata.worldHash(), metadata.sampleStep());
         if (empty.columns() != metadata.columns() || empty.rows() != metadata.rows()) {
             RingWorldMod.LOGGER.warn("Server RingWorld terrain atlas dimensions do not match ring geometry");
             return;
         }
-        Path cache = cacheDirectory.resolve("terrain-" + Long.toUnsignedString(metadata.worldHash(), 16) + ".rwat.gz");
+        ResourceKey<Level> newDimension = metadata.dimension();
+        Path cache = cacheDirectory.resolve("terrain-" + newDimension.identifier().toLanguageKey() + "-" + Long.toUnsignedString(metadata.worldHash(), 16) + ".rwat.gz");
         terrainAtlas = null;
         pendingAtlasInstall = empty;
         serverAtlasWorldHash = metadata.worldHash();
@@ -273,7 +237,7 @@ public final class ClientRingState {
             RingTerrainAtlas cached = empty;
             try {
                 if (Files.exists(cache)) {
-                    cached = RingTerrainAtlas.loadMatchingCache(cache, current, metadata.worldHash(), metadata.revision(), metadata.sampleStep(), metadata.contentFingerprint()).orElse(empty);
+                    cached = RingTerrainAtlas.loadMatchingCache(cache, current, dimension, metadata.worldHash(), metadata.revision(), metadata.sampleStep(), metadata.contentFingerprint()).orElse(empty);
                     if (cached == empty && metadata.complete()) {
                         // Only against a COMPLETE server atlas: the stream then re-sends every
                         // tile. Against a partial one (a world reset with the same seed and

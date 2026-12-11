@@ -1,5 +1,10 @@
 package dev.ringworld.world;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+
 import java.io.*;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -25,7 +30,7 @@ public final class RingTerrainAtlas {
      * Format 10 adds water coverage in the upper nibble of the existing light byte.
      */
     // Sampling semantics changed: cached top-only columns must be rebuilt.
-    public static final int FORMAT_VERSION = 11;
+    public static final int FORMAT_VERSION = 12;
     public static final int SAMPLE_STEP_BLOCKS = 1;
     public static final int TILE_SIZE = 16;
     /**
@@ -36,6 +41,7 @@ public final class RingTerrainAtlas {
     private static final int MAX_TILE_BYTES = TILE_SIZE * TILE_SIZE * ESTIMATED_BYTES_PER_CELL;
 
     private final RingGeometry geometry;
+    private final ResourceKey<Level> dimension;
     private final long worldHash;
     private final int sampleStep;
     private final int columns;
@@ -91,15 +97,16 @@ public final class RingTerrainAtlas {
     private int presentCount;
     private long revision;
 
-    public RingTerrainAtlas(RingGeometry geometry, long worldHash) {
-        this(geometry, worldHash, SAMPLE_STEP_BLOCKS);
+    public RingTerrainAtlas(RingGeometry geometry, ResourceKey<Level> dimension, long worldHash) {
+        this(geometry, dimension, worldHash, SAMPLE_STEP_BLOCKS);
     }
 
-    public RingTerrainAtlas(RingGeometry geometry, long worldHash, int sampleStep) {
+    public RingTerrainAtlas(RingGeometry geometry, ResourceKey<Level> dimension, long worldHash, int sampleStep) {
         if (sampleStep <= 0 || 16 % sampleStep != 0) {
             throw new IllegalArgumentException("atlas sample step must divide one chunk");
         }
         this.geometry = geometry;
+        this.dimension = dimension;
         this.worldHash = worldHash;
         this.sampleStep = sampleStep;
         this.columns = divideCeil(geometry.circumferenceBlocks(), sampleStep);
@@ -124,6 +131,10 @@ public final class RingTerrainAtlas {
 
     public RingGeometry geometry() {
         return geometry;
+    }
+
+    public ResourceKey<Level> dimension() {
+        return dimension;
     }
 
     public long worldHash() {
@@ -249,7 +260,7 @@ public final class RingTerrainAtlas {
      * mutate the live atlas without racing consumers of this snapshot.
      */
     public RingTerrainAtlas snapshot() {
-        RingTerrainAtlas copy = new RingTerrainAtlas(geometry, worldHash, sampleStep);
+        RingTerrainAtlas copy = new RingTerrainAtlas(geometry, dimension, worldHash, sampleStep);
         System.arraycopy(pages, 0, copy.pages, 0, pages.length);
         writable.clear();
         System.arraycopy(missingByChunk, 0, copy.missingByChunk, 0, missingByChunk.length);
@@ -594,6 +605,7 @@ public final class RingTerrainAtlas {
         try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(temporary)))))) {
             output.writeInt(MAGIC);
             output.writeInt(FORMAT_VERSION);
+            output.writeUTF(dimension.identifier().toString());
             output.writeLong(worldHash);
             output.writeInt(geometry.widthBlocks());
             output.writeInt(geometry.circumferenceBlocks());
@@ -632,14 +644,15 @@ public final class RingTerrainAtlas {
     /**
      * Equal layout and revision can also describe two independently edited copies of a save.
      */
-    public static Optional<RingTerrainAtlas> loadMatchingCache(Path path, RingGeometry geometry, long hash, long revision, int step, long fingerprint) throws IOException {
-        return loadIfRevisionMatches(path, geometry, hash, revision).filter(atlas -> atlas.sampleStep == step && atlas.contentFingerprint == fingerprint);
+    public static Optional<RingTerrainAtlas> loadMatchingCache(Path path, RingGeometry geometry, ResourceKey<Level> dimension, long hash, long revision, int step, long fingerprint) throws IOException {
+        return loadIfRevisionMatches(path, geometry, hash, revision).filter(atlas -> atlas.sampleStep == step && atlas.contentFingerprint == fingerprint && atlas.dimension == dimension);
     }
 
     private static Optional<RingTerrainAtlas> readCache(Path path, RingGeometry geometry, long expectedHash, long expectedRevision) throws IOException {
         try (var file = Files.newInputStream(path); DataInputStream input = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file, 8192)))) {
             if (input.readInt() != MAGIC) throw new IOException("not a RingWorld terrain atlas");
             if (input.readInt() != FORMAT_VERSION) throw new IOException("unsupported terrain atlas version");
+            ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, Identifier.parse(input.readUTF()));
             long hash = input.readLong();
             int width = input.readInt();
             int circumference = input.readInt();
@@ -650,7 +663,7 @@ public final class RingTerrainAtlas {
             long revision = input.readLong();
             if (revision < 0L) throw new IOException("negative terrain atlas revision");
             if (expectedRevision >= 0 && revision != expectedRevision) return Optional.empty();
-            RingTerrainAtlas atlas = new RingTerrainAtlas(geometry, hash, sampleStep);
+            RingTerrainAtlas atlas = new RingTerrainAtlas(geometry, dimension, hash, sampleStep);
             atlas.revision = revision;
             for (int index = 0; index < atlas.cellCount; index++) {
                 if (!input.readBoolean()) {
@@ -671,22 +684,12 @@ public final class RingTerrainAtlas {
         }
     }
 
-    /**
-     * Loads the authoritative dimension-owned atlas or migrates a validated
-     * legacy root atlas exactly once. An invalid authoritative file never
-     * falls back to legacy state, and a legacy file is copied only after its
-     * geometry and world hash have passed {@link #load}.
-     */
-    public static StorageLoad loadStorage(Path currentPath, Path legacyPath, RingGeometry expectedGeometry, long expectedHash) {
-        return loadStorage(currentPath, legacyPath, expectedGeometry, expectedHash, SAMPLE_STEP_BLOCKS);
-    }
-
-    public static StorageLoad loadStorage(Path currentPath, Path legacyPath, RingGeometry expectedGeometry, long expectedHash, int expectedSampleStep) {
+    public static StorageLoad loadStorage(Path currentPath, Path legacyPath, RingGeometry expectedGeometry, ResourceKey<Level> dimension, long expectedHash, int expectedSampleStep) {
         if (Files.exists(currentPath)) {
             try {
                 return new StorageLoad(load(currentPath, expectedGeometry, expectedHash), StorageStatus.CURRENT);
             } catch (IOException | IllegalArgumentException | ArithmeticException exception) {
-                return new StorageLoad(new RingTerrainAtlas(expectedGeometry, expectedHash, expectedSampleStep), StorageStatus.INVALID_CURRENT);
+                return new StorageLoad(new RingTerrainAtlas(expectedGeometry, dimension, expectedHash, expectedSampleStep), StorageStatus.INVALID_CURRENT);
             }
         }
         if (Files.isRegularFile(legacyPath)) {
@@ -695,10 +698,10 @@ public final class RingTerrainAtlas {
                 migrated.save(currentPath);
                 return new StorageLoad(migrated, StorageStatus.MIGRATED_LEGACY);
             } catch (IOException | IllegalArgumentException | ArithmeticException exception) {
-                return new StorageLoad(new RingTerrainAtlas(expectedGeometry, expectedHash, expectedSampleStep), StorageStatus.INVALID_LEGACY);
+                return new StorageLoad(new RingTerrainAtlas(expectedGeometry, dimension, expectedHash, expectedSampleStep), StorageStatus.INVALID_LEGACY);
             }
         }
-        return new StorageLoad(new RingTerrainAtlas(expectedGeometry, expectedHash, expectedSampleStep), StorageStatus.FRESH);
+        return new StorageLoad(new RingTerrainAtlas(expectedGeometry, dimension, expectedHash, expectedSampleStep), StorageStatus.FRESH);
     }
 
     public long firstMissingChunkIndex() {

@@ -10,7 +10,8 @@ stonecutter parameters {
     constants["sodium"] = true
     constants["iris"] = false
     constants["dh"] = false
-    constants["c2me"] = true
+    constants["c2me"] = false
+    constants["worlds"] = true
 
     swaps["mod_id"] = "\"${properties["mod.id"]}\";"
     swaps["mod_version"] = "\"${properties["mod.version"]}\";"

@@ -75,25 +75,36 @@ dependencies {
         for (it in modules) modImplementation(fabricApi.module(it, sc.properties["deps.fabric_api"]))
     }
 
+    fun modrinth(slug: String) {
+        fletchingTable.modrinth(slug)?.let { modImplementation(it) }
+    }
+
+    fun modrinthBundle(slug: String) {
+        fletchingTable.modrinthBundle(slug).forEach { modImplementation(it) }
+    }
+
     minecraft("com.mojang:minecraft:${sc.current.version}")
     // Applies Mojang Mappings on obfuscated versions
     loomx.applyMojangMappings()
 
     // Use `mod{dependency type}` even on 26.1+ - loom-back-compat converts them
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
-    fapi("fabric-lifecycle-events-v1", "fabric-resource-loader-v0", "fabric-content-registries-v0", "fabric-registry-sync-v0", "fabric-command-api-v2", "fabric-renderer-api-v1")
+    fapi("fabric-lifecycle-events-v1", "fabric-resource-loader-v0", "fabric-content-registries-v0", "fabric-registry-sync-v0", "fabric-command-api-v2", "fabric-renderer-api-v1", "fabric-entity-events-v1")
 
     if (sc.constants["sodium"] == true) {
-        fletchingTable.modrinth("sodium")?.let { implementation(it) }
+        modrinth("sodium")
     }
     if (sc.constants["dh"] == true) {
-        fletchingTable.modrinth("distanthorizonsapi")?.let { implementation(it) }
+        modrinth("distanthorizonsapi")
     }
     if (sc.constants["iris"] == true) {
-        fletchingTable.modrinth("iris")?.let { implementation(it) }
+        modrinth("iris")
     }
     if (sc.constants["c2me"] == true) {
-        fletchingTable.modrinth("c2me-fabric")?.let { implementation(it) }
+        modrinth("c2me-fabric")
+    }
+    if (sc.constants["worlds"] == true ) {
+        modrinthBundle("mc-worlds")
     }
 }
 

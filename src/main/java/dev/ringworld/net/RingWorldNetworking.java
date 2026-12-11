@@ -4,6 +4,7 @@ import dev.ringworld.RingWorldMod;
 import dev.ringworld.server.RingTerrainAtlasServer;
 import dev.ringworld.world.RingSkySettings;
 import dev.ringworld.world.RingWorldSettings;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -13,7 +14,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.level.Level;
 
 import java.util.UUID;
 
@@ -43,6 +43,9 @@ public final class RingWorldNetworking {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             sendSettings(handler);
         });
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
+            sendSettings(player.connection);
+        });
         ServerPlayNetworking.registerGlobalReceiver(RingBuildingControlPayload.TYPE, (payload, context) -> context.server().execute(() -> {
             if (!requireAcknowledged(context.player())) return;
             RingTerrainAtlasServer.controlBuilding(context.player(), payload.fingerprint(), payload.enabled());
@@ -68,7 +71,7 @@ public final class RingWorldNetworking {
     }
 
     private static void sendSettings(ServerGamePacketListenerImpl handler) {
-        ServerLevel overworld = handler.player.level();
+        ServerLevel level = handler.player.level();
         if (!ServerPlayNetworking.canSend(handler.player, RingSettingsPayload.TYPE)) {
             handler.disconnect(Component.literal("RingWorld client is missing or out of date. Install a matching RingWorld client version."));
             return;
@@ -77,14 +80,14 @@ public final class RingWorldNetworking {
             handler.disconnect(Component.literal("RingWorld client feature channels are missing or out of date. Install the matching version."));
             return;
         }
-        RingWorldSettings settings = RingWorldSettings.get(overworld);
+        RingWorldSettings settings = RingWorldSettings.get(level);
         HANDSHAKES.begin(handler.player.getUUID(), handler.player.level().getServer().getTickCount());
-        ServerPlayNetworking.send(handler.player, RingSettingsHandshake.payloadFor(settings, RingSkySettings.get(overworld).profile()));
+        ServerPlayNetworking.send(handler.player, RingSettingsHandshake.payloadFor(level.dimension(), settings, RingSkySettings.get(level).profile()));
     }
 
     private static void validateAcknowledgement(RingSettingsAckPayload payload, ServerGamePacketListenerImpl handler) {
-        ServerLevel overworld = handler.player.level();
-        RingWorldSettings settings = RingWorldSettings.get(overworld);
+        ServerLevel level = handler.player.level();
+        RingWorldSettings settings = RingWorldSettings.get(level);
         if (!RingSettingsHandshake.accepts(settings, payload)) {
             HANDSHAKES.clear(handler.player.getUUID());
             handler.disconnect(Component.literal("RingWorld geometry/protocol acknowledgement mismatch."));

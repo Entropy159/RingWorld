@@ -2,6 +2,7 @@ package dev.ringworld.client;
 
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import dev.kikugie.fletching_table.fabric.Entrypoint;
+import dev.ringworld.client.compat.DhAtlasSupport;
 import dev.ringworld.client.render.RingSurfaceTextureRenderer;
 import dev.ringworld.net.*;
 import dev.ringworld.world.RingGeometry;
@@ -25,7 +26,7 @@ import net.minecraft.network.chat.Component;
 public final class RingWorldClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        dev.ringworld.client.compat.DhAtlasSupport.initialize(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("distanthorizons"));
+        DhAtlasSupport.initialize(FabricLoader.getInstance().isModLoaded("distanthorizons"));
         RenderPipelines.register(RingSurfaceTextureRenderer.pipeline());
         for (var pipeline : RingSurfaceTextureRenderer.extraPipelines()) RenderPipelines.register(pipeline);
         registerAtlasLightCommand();
@@ -58,10 +59,10 @@ public final class RingWorldClient implements ClientModInitializer {
                 return;
             }
             RingWorldClientSession.clear();
-            ClientRingState.set(new RingGeometry(payload.width(), payload.circumference()), payload.wallHeight(), payload.surfaceReferenceY(), payload.terrainNoiseMapping(), payload.wallStyle(), payload.skyProfile(), payload.generationSettings(), payload.seed(), payload.formatVersion(), fingerprint);
+            ClientRingState.set(new RingGeometry(payload.width(), payload.circumference()), payload.dimension(), payload.wallHeight(), payload.surfaceReferenceY(), payload.terrainNoiseMapping(), payload.wallStyle(), payload.skyProfile(), payload.generationSettings(), payload.seed(), payload.formatVersion(), fingerprint);
             ClientPlayNetworking.send(RingSettingsHandshake.acknowledgementFor(payload));
         }));
-        ClientPlayNetworking.registerGlobalReceiver(dev.ringworld.net.RingBuildingSettingsPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.setBuildingSettings(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(RingBuildingSettingsPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.setBuildingSettings(payload)));
         ClientPlayNetworking.registerGlobalReceiver(RingSkyProfilePayload.TYPE, (payload, context) -> context.client().execute(() -> {
             try {
                 ClientRingState.setSkyProfile(payload.profile());
@@ -83,7 +84,7 @@ public final class RingWorldClient implements ClientModInitializer {
                 }
                 return;
             }
-            ClientPlayNetworking.send(new RingTerrainAtlasRequestPayload(payload.worldHash(), ClientRingState.terrainAtlasDurableRevision(), cacheComplete, payload.contentFingerprint()));
+            ClientPlayNetworking.send(new RingTerrainAtlasRequestPayload(payload.dimension(), payload.worldHash(), ClientRingState.terrainAtlasDurableRevision(), cacheComplete, payload.contentFingerprint()));
         })));
         ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasTilePayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.applyTerrainAtlasTile(payload.worldHash(), payload.tileX(), payload.tileZ(), payload.data())));
         ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasRevisionPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.commitTerrainAtlasRevision(payload.worldHash(), payload.revision())));

@@ -225,7 +225,7 @@ public final class RingTerrainAtlasServer {
         } catch (IllegalStateException ignored) {
             return;
         }
-        ServerPlayNetworking.send(player, new RingTerrainAtlasMetadataPayload(atlas.worldHash(), atlas.sampleStep(), atlas.columns(), atlas.rows(), RingTerrainAtlas.TILE_SIZE, atlas.presentCount(), atlas.isComplete(), atlas.revision(), atlas.contentFingerprint()));
+        ServerPlayNetworking.send(player, new RingTerrainAtlasMetadataPayload(atlas.dimension(), atlas.worldHash(), atlas.sampleStep(), atlas.columns(), atlas.rows(), RingTerrainAtlas.TILE_SIZE, atlas.presentCount(), atlas.isComplete(), atlas.revision(), atlas.contentFingerprint()));
         if (!atlas.isComplete()) sendPreview(player, overworld, atlas);
         // Geometry acknowledgement is the first point at which a client can
         // safely bind this status to a RingWorld layout.
@@ -307,16 +307,16 @@ public final class RingTerrainAtlasServer {
     }
 
     public static void requestTiles(ServerPlayer player, long worldHash, long clientRevision, boolean cacheComplete, long cacheFingerprint) {
-        ServerLevel overworld = player.level();
+        ServerLevel level = player.level();
         RingTerrainAtlas atlas;
         try {
-            atlas = RingAtlasPregenerationService.atlas(overworld);
+            atlas = RingAtlasPregenerationService.atlas(level);
         } catch (IllegalStateException ignored) {
             return;
         }
         if (atlas.worldHash() != worldHash || clientRevision < 0L) return;
         boolean exactCompleteCache = cacheComplete && atlas.isComplete() && clientRevision == atlas.revision() && cacheFingerprint == atlas.contentFingerprint();
-        ClientStream stream = new ClientStream(overworld, atlas, exactCompleteCache ? clientRevision : -1L);
+        ClientStream stream = new ClientStream(level, atlas, exactCompleteCache ? clientRevision : -1L);
         STREAMS.put(player.getUUID(), stream);
         if (!exactCompleteCache) {
             RingWorldMod.LOGGER.info("Streaming {} populated RingWorld terrain atlas tiles to {}", stream.initialTiles.cardinality(), player.getName().getString());

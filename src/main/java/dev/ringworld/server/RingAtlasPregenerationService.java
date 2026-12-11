@@ -74,7 +74,7 @@ public final class RingAtlasPregenerationService {
         }
         Path legacyPath = legacyCachePath(world);
         int sampleStep = RingTerrainAtlas.SAMPLE_STEP_BLOCKS;
-        RingTerrainAtlas.StorageLoad storage = RingTerrainAtlas.loadStorage(path, legacyPath, geometry, hash, sampleStep);
+        RingTerrainAtlas.StorageLoad storage = RingTerrainAtlas.loadStorage(path, legacyPath, geometry, world.dimension(), hash, sampleStep);
         RingTerrainAtlas atlas = storage.atlas();
         logLoad(storage.status(), path, legacyPath, atlas);
         WorldState state = new WorldState(atlas, path, storage.status() == RingTerrainAtlas.StorageStatus.INVALID_CURRENT || storage.status() == RingTerrainAtlas.StorageStatus.INVALID_LEGACY);
@@ -109,7 +109,7 @@ public final class RingAtlasPregenerationService {
     }
 
     public static AtlasPregenerationHandle pregenerate(ServerLevel world, AtlasPregenerationOptions options, AtlasPregenerationListener listener) {
-        requireOverworld(world);
+        requireRingWorld(world);
         requireServerThread(world);
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(listener, "listener");
@@ -394,7 +394,7 @@ public final class RingAtlasPregenerationService {
                 ready.selection.captured();
                 job.lastError = Optional.empty();
                 if (job.completedChunks % 100 == 0 || state.atlas.isComplete()) {
-                    RingWorldMod.LOGGER.info("RingWorld terrain atlas progress: {}", status(world));
+                    RingWorldMod.LOGGER.info("RingWorld {} terrain atlas progress: {}", world.dimension().identifier(), status(world));
                 }
             } catch (RuntimeException failure) {
                 job.recordFailure(ready, failure);
@@ -639,7 +639,7 @@ public final class RingAtlasPregenerationService {
         return worldRoot.resolve("data").resolve(LEGACY_CACHE_FILE);
     }
 
-    private static void requireOverworld(ServerLevel world) {
+    private static void requireRingWorld(ServerLevel world) {
         if (!RingWorldApi.isRingWorld(world))
             throw new IllegalArgumentException("atlas pregeneration is Overworld-only");
     }
