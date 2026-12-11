@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.RingDistortionTuning;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,3 +32,4 @@ abstract class SodiumProjectionChangesMixin {
         }
     }
 }
+//?}

@@ -7,6 +7,7 @@ stonecutter active "26.3"
 
 // See https://stonecutter.kikugie.dev/wiki/config/params
 stonecutter parameters {
+    constants["sodium"] = true
     constants["iris"] = false
     constants["dh"] = false
 

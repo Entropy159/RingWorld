@@ -33,9 +33,12 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
      * The channel name is versioned whenever its byte layout changes. Reusing
      * the old identifier makes an old codec consume its known prefix and then
      * crash on the unread fields before either side can explain the mismatch.
+     * v9 keeps the v8 layout: it marks a behaviour both sides must share, the
+     * ring axis player motion scaling, so a client and server that disagree
+     * on it refuse to connect instead of rubber-banding every airborne move.
      */
     public static final Type<RingSettingsPayload> ID =
-            new Type<>(Identifier.fromNamespaceAndPath(RingWorldMod.MOD_ID, "settings_v7"));
+            new Type<>(Identifier.fromNamespaceAndPath(RingWorldMod.MOD_ID, "settings_v9"));
     private static final StreamCodec<RegistryFriendlyByteBuf, RingWallStyle> WALL_STYLE_CODEC =
             StreamCodec.ofMember((style, buffer) -> {
                 buffer.writeVarInt(style.thicknessBlocks());
@@ -51,22 +54,25 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
             StreamCodec.ofMember((profile, buffer) -> {
                 buffer.writeVarInt(profile.backdrop().id());
                 buffer.writeVarInt(profile.lightSource().id());
+                buffer.writeVarInt(profile.dayCycle().id());
                 buffer.writeVarInt(profile.formatVersion());
             }, buffer -> new RingSkyProfile(
                     RingSkyProfile.Backdrop.fromId(buffer.readVarInt()),
                     RingSkyProfile.LightSource.fromId(buffer.readVarInt()),
+                    RingSkyProfile.DayCycle.fromId(buffer.readVarInt()),
                     buffer.readVarInt()));
     private static final StreamCodec<RegistryFriendlyByteBuf, RingWorldGenerationSettings>
             GENERATION_SETTINGS_CODEC = StreamCodec.ofMember((settings, buffer) -> {
                 buffer.writeVarInt(settings.atlasFidelity().id());
                 buffer.writeVarInt(settings.layout().id());
                 buffer.writeBoolean(settings.continuousRiver());
-                buffer.writeBoolean(settings.moreStructures());
+                buffer.writeVarInt(settings.structureAbundance().id());
                 buffer.writeVarInt(settings.formatVersion());
             }, buffer -> new RingWorldGenerationSettings(
                     RingAtlasFidelity.fromId(buffer.readVarInt()),
                     RingWorldLayout.fromId(buffer.readVarInt()),
-                    buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt()));
+                    buffer.readBoolean(), dev.ringworld.world.RingStructureAbundance.fromId(buffer.readVarInt()),
+                    buffer.readVarInt()));
     public static final StreamCodec<RegistryFriendlyByteBuf, RingSettingsPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, RingSettingsPayload::width,
             ByteBufCodecs.VAR_INT, RingSettingsPayload::circumference,

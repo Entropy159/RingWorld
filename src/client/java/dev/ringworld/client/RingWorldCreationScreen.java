@@ -236,6 +236,7 @@ public final class RingWorldCreationScreen extends RingGuiScreen {
         String label = layout().compact() ? switch (sunStyle) {
             case SMALL -> "Sm";
             case LARGE -> "Lg";
+            case VANILLA -> "Va";
             case NONE -> "No";
         } : sunStyle.label();
         return Component.literal(layout().compact() ? "Sun:" + label : "Sun: " + label);
@@ -249,7 +250,8 @@ public final class RingWorldCreationScreen extends RingGuiScreen {
         if (layout().compact()) return Component.literal("Gen");
         String label = generationSettings.layout().label();
         if (generationSettings.continuousRiver()) label += "+R";
-        if (generationSettings.moreStructures()) label += "+S";
+        if (generationSettings.moreStructures())
+            label += "+S" + generationSettings.structureAbundance().label();
         return Component.literal("Gen: " + label);
     }
 

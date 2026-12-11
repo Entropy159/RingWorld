@@ -13,8 +13,12 @@ public final class RingOptionalRenderMixins implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.contains(".compat.")) return true;
         var loader = getClass().getClassLoader();
+        //? if sodium {
         return loader.getResource("net/caffeinemc/mods/sodium/client/SodiumClientMod.class") != null
                 && loader.getResource(targetClassName.replace('.', '/') + ".class") != null;
+        //?} else {
+        /*return false;
+        *///?}
     }
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) { }
     public List<String> getMixins() { return null; }

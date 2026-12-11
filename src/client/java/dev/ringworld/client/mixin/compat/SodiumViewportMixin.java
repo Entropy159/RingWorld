@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.render.RingRenderView;
 import net.minecraft.world.phys.AABB;
@@ -62,3 +63,4 @@ abstract class SodiumViewportMixin {
         }
     }
 }
+//?}

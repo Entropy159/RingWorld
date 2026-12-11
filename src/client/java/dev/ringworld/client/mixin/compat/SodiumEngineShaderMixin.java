@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.ringworld.client.compat.SodiumTerrainShaders;
 import net.minecraft.client.renderer.ShaderManager;
@@ -14,3 +15,4 @@ abstract class SodiumEngineShaderMixin {
         return SodiumTerrainShaders.adapt(name, source);
     }
 }
+//?}

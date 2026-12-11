@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import dev.ringworld.client.ClientRingState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -15,3 +16,4 @@ abstract class SodiumOcclusionMixin {
         return ClientRingState.geometry() == null && original;
     }
 }
+//?}

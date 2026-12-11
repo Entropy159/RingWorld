@@ -16,6 +16,7 @@ layout(location = 0) in vec2 texCoord0;
 layout(location = 1) in vec4 vertexColor;
 layout(location = 2) in float intrinsicDistance;
 layout(location = 6) in float handoffDistance;
+layout(location = 8) in vec2 ringPlane;
 layout(location = 3) in float intrinsicHeight;
 layout(location = 4) in float intrinsicWidth;
 layout(location = 7) in vec2 chartOffset;
@@ -45,6 +46,24 @@ vec4 filteredWall(vec2 uv, float strip) {
     float low = floor(level);
     float high = ceil(level);
     return mix(wallMip(uv, strip, low), wallMip(uv, strip, high), fract(level));
+}
+
+
+// Orbital day (experiment 2026-11-22). TextureMat[2]: x = world day fraction, y = 1 when the
+// orbital cycle is active, z = cos(tilt). Local day fraction at a point is the world fraction
+// minus its longitude's share (RingOrbitalDay), so the sun's local elevation sine is
+// cos(tilt) * cos(TAU * (local - 0.25)). Returns 0 (night) .. 1 (full day).
+float ring_orbital_daylight(float canonicalAngle, out float elevation) {
+    float local = TextureMat[2].x - canonicalAngle / 6.28318530717958647692;
+    elevation = TextureMat[2].z * cos(6.28318530717958647692 * (local - 0.25));
+    return smoothstep(-0.10, 0.25, elevation);
+}
+
+vec3 ring_orbital_light(float daylight, float elevation) {
+    vec3 night = vec3(0.045, 0.050, 0.085);
+    // Warm only in the last ~6 degrees: the ring's thin air reddens light just at the horizon.
+    vec3 day = mix(vec3(1.00, 0.66, 0.40), vec3(1.0), smoothstep(0.0, 0.10, elevation));
+    return mix(night, day, daylight);
 }
 
 void main() {
@@ -157,6 +176,15 @@ void main() {
     // the visual LOD without pretending that the static atlas contains lamps.
     const vec2 fullSkyNoBlockLight = vec2(0.5 / 16.0, 15.5 / 16.0);
     vec3 surfaceLight = texture(Sampler2, fullSkyNoBlockLight).rgb;
+    // Orbital day: light each distant point by ITS local sun, not the camera's sky, so
+    // the day half, the night half and the terminator show on the far ring.
+    bool orbitalDay = TextureMat[2].y > 0.5;
+    float orbitalElevation = 0.0;
+    float orbitalDaylight = 1.0;
+    if (orbitalDay) {
+        orbitalDaylight = ring_orbital_daylight(atan(ringPlane.x, -ringPlane.y), orbitalElevation);
+        surfaceLight = ring_orbital_light(orbitalDaylight, orbitalElevation);
+    }
     vec3 litTerrain = sampled.rgb * surfaceLight;
     if (waterBacking) litTerrain *= ring_handoff_water_backing(handoffDistance);
     // Surface texture alpha is a separate server-authored exposed block-light
@@ -186,7 +214,52 @@ void main() {
     // The incomplete texture is deliberately opaque: real generated colours
     // flavour nearby unknown cells, then each published revision cross-fades
     // into the next instead of exposing a hard tile update.
-    vec3 terrain = mix(ring_handoff_edge_color(FogColor.rgb), litTerrain, reveal);
+    vec3 edgeColor = ring_handoff_edge_color(FogColor.rgb);
+    // The camera's sky colour is local; do not paint daytime haze over the far night side.
+    if (orbitalDay) edgeColor *= mix(0.12, 1.0, orbitalDaylight);
+    vec3 terrain = mix(edgeColor, litTerrain, reveal);
     float fog = ring_handoff_environment(handoffDistance, FogEnvironmentalStart, FogEnvironmentalEnd);
-    fragColor = vec4(mix(terrain, FogColor.rgb, fog * FogColor.a), coverageAlpha);
+    vec3 color = mix(terrain, FogColor.rgb, fog * FogColor.a);
+    float skyThrough = 1.0;
+    // Orbital day, Atmosphere backdrop: the far ring is seen from inside an atmosphere but
+    // stands outside it, like the Moon in a daytime sky. What reaches the eye is the sky's own
+    // glow plus the ring's light, so a dark stretch of ring is just sky (invisible) and a lit
+    // stretch is pale. Fades in where the ring has risen out of the local air.
+    if (orbitalDay && RingWorldAtlasLight.w < 0.5) {
+        float radius = circumference / 6.28318530717958647692;
+        float rise = radius * (1.0 - cos(min(intrinsicDistance / radius, 3.14159265)));
+        float far = smoothstep(96.0, 448.0, rise);
+        if (far > 0.0) {
+            // Overcast hides most of what is beyond it.
+            vec3 radiance = litTerrain * 0.85 * (1.0 - 0.6 * rain);
+            float opacity = clamp(max(radiance.r, max(radiance.g, radiance.b)), 0.0, 1.0);
+            // The rim wall is a pixel wide from across the ring and its faces overlap there.
+            // Added together they drew a white line along the lit edge, so the wall takes the
+            // sky's colour instead.
+            if (rimBridge) {
+                radiance = vec3(0.0);
+                opacity = 0.0;
+            }
+            // Two ways to draw "sky glow plus ring light", which agree wherever the sky behind
+            // is its plain colour. By day: let the real sky show through. Toward night: stay
+            // solid and add the sky colour here, so the ring still hides the stars and is
+            // never darker than the sky at any point of dusk or dawn. The camera's sky follows
+            // its own sun (ModelOffset.x is its canonical angle): vanilla's sky brightness is
+            // 2*cos + 0.5, and stars start to show below about 0.9 of it.
+            float cameraElevation;
+            ring_orbital_daylight(ModelOffset.x, cameraElevation);
+            float skyBright = clamp(2.0 * cameraElevation / max(TextureMat[2].z, 0.001) + 0.5, 0.0, 1.0);
+            float solid = 1.0 - smoothstep(0.35, 0.90, skyBright);
+            vec4 through = vec4(radiance, opacity);
+            // TextureMat[0].xyz is the sky colour (see RingSurfaceTextureRenderer.render).
+            vec4 floored = vec4(radiance + TextureMat[0].xyz * (1.0 - opacity), 1.0);
+            // Premultiplied blend between the opaque near look and the far look.
+            vec4 washed = mix(vec4(color, 1.0), mix(through, floored, solid), far);
+            color = washed.rgb / max(washed.a, 0.0001);
+            skyThrough = washed.a;
+        }
+    }
+    // A washed-out wall fragment must not leave depth behind either.
+    if (rimBridge && skyThrough <= 0.004) discard;
+    fragColor = vec4(color, coverageAlpha * skyThrough);
 }

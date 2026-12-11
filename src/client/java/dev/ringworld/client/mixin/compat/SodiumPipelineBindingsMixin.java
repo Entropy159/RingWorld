@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,3 +18,4 @@ abstract class SodiumPipelineBindingsMixin {
                 .withUniform("RingWorldSurface", UniformType.COMBINED_IMAGE_SAMPLER);
     }
 }
+//?}

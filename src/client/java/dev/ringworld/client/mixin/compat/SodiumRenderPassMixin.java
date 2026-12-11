@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ringworld.client.render.RingRenderUniforms;
@@ -20,3 +21,4 @@ abstract class SodiumRenderPassMixin {
         RingRenderUniforms.bind(pass);
     }
 }
+//?}

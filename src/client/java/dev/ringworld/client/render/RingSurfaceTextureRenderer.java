@@ -100,8 +100,31 @@ public final class RingSurfaceTextureRenderer {
 
     /** Loader adapters register this pipeline during their client setup event. */
     public static RenderPipeline pipeline() { return RingSurfaceGpu.pipeline(); }
+    /** Other RingWorld sky pipelines to register alongside {@link #pipeline()}. */
+    public static java.util.List<RenderPipeline> extraPipelines() { return java.util.List.of(RingCloudRing.pipeline()); }
 
-    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view, float alpha) {
+    /**
+     * True when {@link #render} would draw the far ring for {@code view} with the
+     * resources it has now (those of the previous frame). False for the first
+     * seconds in a world, until the Atlas has arrived and its mesh and texture are
+     * uploaded; callers that rely on the ring to hide something behind it check this.
+     */
+    public static boolean drawsRing(RingSkyView view) {
+        RingTerrainAtlas atlas = DhAtlasSupport.select();
+        RingGeometry geometry = view.geometry();
+        return atlas != null && view.world() != null && view.fluid() != FogType.WATER
+                && geometry.equals(bufferedGeometry) && atlas.worldHash() == bufferedWorldHash
+                && vertexBuffer != null && surfaceTexture != null && vertexCount != 0;
+    }
+
+    /**
+     * @param skyColor the sky colour behind the ring, for the night-side floor. It goes in
+     *                 the transform (texture matrix column 0) rather than being read from
+     *                 the Fog uniform, which showed a wrong (orange) colour in the frame the
+     *                 ring first appears; see {@link RingCloudRing#render}.
+     */
+    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view, float alpha,
+                              org.joml.Vector3fc skyColor) {
         RingGeometry geometry = view.geometry();
         Vec3 camera = view.eye();
         ClientLevel world = view.world();
@@ -170,7 +193,9 @@ public final class RingSurfaceTextureRenderer {
                 new Vector3f((float)cameraAngle, (float)camera.z, RingSurfaceGpu.farBackgroundDepth()),
                 // Translation stores the eye. The W components of columns 0 and 1 carry
                 // the post-lighting flag and the active pack’s contrast strength.
-                new Matrix4f().translation((float)camera.x, (float)camera.y, (float)camera.z)
+                dev.ringworld.client.RingLocalClock.orbitalShaderParams(world,
+                        new Matrix4f().translation((float)camera.x, (float)camera.y, (float)camera.z))
+                        .m00(skyColor.x()).m01(skyColor.y()).m02(skyColor.z())
                         .m03(deferred ? 1.0F : 0.0F)
                         .m13(deferred ? dev.ringworld.client.RingAtlasContrast.strength() : 0.0F));
 
@@ -688,6 +713,7 @@ public final class RingSurfaceTextureRenderer {
     }
 
     public static void clear() {
+        RingCloudRing.release();
         DhAtlasSupport.clear();
         teleportCoverage.clear();
         textureBuildGeneration++;

@@ -110,7 +110,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         if (!client.isSameThread()) return packet;
         RingGeometry geometry = ClientRingState.geometry();
         if (geometry == null || client.player == null) return packet;
-        double logicalX = geometry.nearestImageX(packet.getX(), client.player.getX());
+        double logicalX = geometry.nearestImageX(packet.getX(), chartReferenceX(geometry, client.player.getX()));
         if (logicalX == packet.getX()) return packet;
         return new ClientboundAddEntityPacket(packet.getId(), packet.getUUID(),
                 logicalX, packet.getY(), packet.getZ(), packet.getXRot(), packet.getYRot(),
@@ -124,7 +124,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         RingGeometry geometry = ClientRingState.geometry();
         if (geometry == null || client.level == null || client.player == null) return packet;
         var values = packet.position();
-        double logicalX = geometry.nearestImageX(values.endPosition().x, client.player.getX());
+        double logicalX = geometry.nearestImageX(values.endPosition().x, chartReferenceX(geometry, client.player.getX()));
         if (logicalX == values.endPosition().x) return packet;
         var logical = dev.ringworld.world.RingPositionPaths.shift(values, logicalX - values.endPosition().x);
         return new ClientboundEntityPositionSyncPacket(packet.id(), logical, packet.yRot(), packet.xRot(), packet.onGround());
@@ -138,7 +138,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         if (geometry == null || client.level == null || client.player == null
                 || packet.relatives().contains(Relative.X)) return packet;
         PositionMoveRotation change = packet.change();
-        double logicalX = geometry.nearestImageX(change.position().x, client.player.getX());
+        double logicalX = geometry.nearestImageX(change.position().x, chartReferenceX(geometry, client.player.getX()));
         if (logicalX == change.position().x) return packet;
         PositionMoveRotation logical = new PositionMoveRotation(
                 new Vec3(logicalX, change.position().y, change.position().z),
@@ -154,7 +154,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         RingGeometry geometry = ClientRingState.geometry();
         if (geometry == null || client.player == null) return packet;
         Vec3 position = packet.movingTo().position();
-        double logicalX = geometry.nearestImageX(position.x, client.player.getRootVehicle().getX());
+        double logicalX = geometry.nearestImageX(position.x, chartReferenceX(geometry, client.player.getRootVehicle().getX()));
         if (logicalX == position.x) return packet;
         return new ClientboundMoveVehiclePacket(
                 net.minecraft.core.PositionAndRotation.of(new Vec3(logicalX, position.y, position.z),
@@ -203,7 +203,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         // considers continuously watched.
         PositionMoveRotation current = PositionMoveRotation.of(player);
         PositionMoveRotation target = PositionMoveRotation.calculateAbsolute(current, packet.change(), packet.relatives());
-        double presentationX = geometry.nearestImageX(target.position().x, player.getX());
+        double presentationX = geometry.nearestImageX(target.position().x, chartReferenceX(geometry, player.getX()));
         if (presentationX != target.position().x) {
             EnumSet<Relative> projectedRelatives = packet.relatives().isEmpty()
                     ? EnumSet.noneOf(Relative.class)
@@ -284,7 +284,7 @@ abstract class ClientPlayNetworkHandlerMixin {
                 consumer.accept(pos, state);
                 return;
             }
-            double nearestX = geometry.nearestImageX(pos.getX(), client.player.getX());
+            double nearestX = geometry.nearestImageX(pos.getX(), chartReferenceX(geometry, client.player.getX()));
             BlockPos mapped = new BlockPos((int) Math.floor(nearestX), pos.getY(), pos.getZ());
             if (!System.getProperty("ringworld.multiplayerTestRole", "").isEmpty()
                     && pos.getX() == 1 && pos.getY() == 119 && pos.getZ() == 0) {
@@ -414,7 +414,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         RingGeometry geometry = ClientRingState.geometry();
         Minecraft client = Minecraft.getInstance();
         if (geometry == null || client.player == null) return canonicalPos;
-        double nearestX = geometry.nearestImageX(canonicalPos.getX(), client.player.getX());
+        double nearestX = geometry.nearestImageX(canonicalPos.getX(), chartReferenceX(geometry, client.player.getX()));
         return new BlockPos((int) Math.floor(nearestX), canonicalPos.getY(), canonicalPos.getZ());
     }
 
@@ -422,7 +422,7 @@ abstract class ClientPlayNetworkHandlerMixin {
         RingGeometry geometry = ClientRingState.geometry();
         Minecraft client = Minecraft.getInstance();
         if (geometry == null || client.player == null) return canonicalX;
-        return geometry.nearestImageX(canonicalX, client.player.getX());
+        return geometry.nearestImageX(canonicalX, chartReferenceX(geometry, client.player.getX()));
     }
 
     private int mapChunkX(int canonicalChunkX) {
@@ -430,6 +430,26 @@ abstract class ClientPlayNetworkHandlerMixin {
         Minecraft client = Minecraft.getInstance();
         if (geometry == null || client.player == null) return canonicalChunkX;
         return RingChunkCoordinates.nearestImageChunkX(canonicalChunkX,
-                Math.floorDiv((int) Math.floor(client.player.getX()), 16), geometry);
+                Math.floorDiv((int) Math.floor(chartReferenceX(geometry, client.player.getX())), 16), geometry);
+    }
+
+    private static final double CHART_BIAS_MAX_BLOCKS = 128.0;
+
+    /**
+     * Reference X for choosing the periodic image of an incoming position: the
+     * player's X pushed forward by an eighth of the circumference, at most
+     * {@link #CHART_BIAS_MAX_BLOCKS}. With the plain
+     * player X, a target half a circumference away (a ring axis flip, which
+     * lands a vehicle, its riders and the new chunk centre there in separate
+     * packets) is a tie that each packet breaks on rounding noise, so the
+     * chunk centre, the chunks and the vehicle could land one circumference
+     * apart: chunks were dropped as out of view and the vehicle stopped ticking.
+     * The offset moves the tie well away from any flip target; nearby positions
+     * are unaffected. It only has to exceed the spread of one vehicle's parts,
+     * and it is capped because it shortens the chart behind the player by the
+     * same amount, which matters on a ring little longer than the view distance.
+     */
+    private static double chartReferenceX(RingGeometry geometry, double playerX) {
+        return playerX + Math.min(geometry.circumferenceBlocks() / 8.0, CHART_BIAS_MAX_BLOCKS);
     }
 }

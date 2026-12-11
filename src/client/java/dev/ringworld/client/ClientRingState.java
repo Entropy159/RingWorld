@@ -62,6 +62,11 @@ public final class ClientRingState {
 
     private ClientRingState() { }
 
+    static {
+        dev.ringworld.api.RingAxis.installClientGeometry(level ->
+                level instanceof ClientLevel clientLevel ? geometry(clientLevel) : null);
+    }
+
     /** Platform bootstrap supplies its game-local cache directory before login. */
     public static synchronized void configureCacheDirectory(Path directory) {
         if (directory == null) throw new IllegalArgumentException("cache directory is required");
@@ -260,6 +265,21 @@ public final class ClientRingState {
                 if (Files.exists(cache)) {
                     cached = RingTerrainAtlas.loadMatchingCache(cache, current, metadata.worldHash(),
                             metadata.revision(), metadata.sampleStep(), metadata.contentFingerprint()).orElse(empty);
+                    if (cached == empty && metadata.complete()) {
+                        // Only against a COMPLETE server atlas: the stream then re-sends every
+                        // tile. Against a partial one (a world reset with the same seed and
+                        // settings) old cells the server has not sampled yet would stay, and the
+                        // client would treat its old copy as the finished surface.
+                        // A busy server bumps the atlas revision on every surface edit, so an
+                        // exact match is rare and a full re-stream can take minutes. Show the
+                        // stale cache now; the full stream still overwrites every tile. Revision
+                        // 0 keeps the request a cache miss and lets the server's commit land.
+                        RingTerrainAtlas stale = RingTerrainAtlas.load(cache, current, metadata.worldHash());
+                        if (stale.sampleStep() == metadata.sampleStep()) {
+                            stale.markStaleCache();
+                            cached = stale;
+                        }
+                    }
                 }
             } catch (IOException exception) {
                 RingWorldMod.LOGGER.warn("Ignoring invalid client RingWorld terrain cache {}", cache, exception);

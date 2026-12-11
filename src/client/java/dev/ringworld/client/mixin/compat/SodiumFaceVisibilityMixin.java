@@ -1,5 +1,6 @@
 package dev.ringworld.client.mixin.compat;
 
+//? if sodium {
 import dev.ringworld.client.ClientRingState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -17,3 +18,4 @@ abstract class SodiumFaceVisibilityMixin {
         if (ClientRingState.geometry() != null) cir.setReturnValue(0x7f);
     }
 }
+//?}

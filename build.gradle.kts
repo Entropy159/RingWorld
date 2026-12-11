@@ -83,7 +83,9 @@ dependencies {
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
     fapi("fabric-lifecycle-events-v1", "fabric-resource-loader-v0", "fabric-content-registries-v0", "fabric-registry-sync-v0", "fabric-command-api-v2", "fabric-renderer-api-v1")
 
-    fletchingTable.modrinth("sodium")?.let { implementation(it) }
+    if (sc.constants["sodium"] == true) {
+        fletchingTable.modrinth("sodium")?.let { implementation(it) }
+    }
     if (sc.constants["dh"] == true) {
         fletchingTable.modrinth("distanthorizonsapi")?.let { implementation(it) }
     }
