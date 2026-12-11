@@ -11,12 +11,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Use the server's block position to seed the shape's horizontal offset in each client X image. */
+/**
+ * Use the server's block position to seed the shape's horizontal offset in each client X image.
+ */
 @Mixin(SpeleothemBlock.class)
-abstract class DripstoneShapeMixin {
-    @ModifyVariable(method = "getShape", at = @At("HEAD"), argsOnly = true)
-    private BlockPos ringworld$shapePosition(BlockPos position, BlockState state, BlockGetter level,
-                                              BlockPos original, CollisionContext context) {
+public abstract class DripstoneShapeMixin {
+    @ModifyVariable(method = "getShape", at = @At("HEAD"), argsOnly = true, name = "pos")
+    private BlockPos ringworld$shapePosition(BlockPos position, BlockState state, BlockGetter level, BlockPos original, CollisionContext context) {
         return level instanceof ClientLevel ? ClientRingState.dripstoneOffsetPosition(state, position) : position;
     }
 }

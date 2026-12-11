@@ -1,28 +1,17 @@
 package dev.ringworld.world;
 
-/** Canonical chunk-index operations for the periodic circumference axis. */
+/**
+ * Canonical chunk-index operations for the periodic circumference axis.
+ */
 public final class RingChunkCoordinates {
-    private RingChunkCoordinates() { }
-
-    public static int circumferenceChunks(RingGeometry geometry) {
-        return geometry.circumferenceChunks();
-    }
-
-    public static int wrapChunkX(int chunkX, RingGeometry geometry) {
-        return Math.floorMod(chunkX, circumferenceChunks(geometry));
-    }
-
     /**
      * Mirrors vanilla's square simulation-distance test while joining the two
      * circumference edges. The chunk-level propagator remains authoritative;
      * this helper is also used as a loaded-entity fallback while its queued
      * player-ticket update settles at a natural seam crossing.
      */
-    public static boolean isWithinSimulationDistance(int entityChunkX, int entityChunkZ,
-                                                     int playerChunkX, int playerChunkZ,
-                                                     int simulationDistance,
-                                                     RingGeometry geometry) {
-        int circumference = circumferenceChunks(geometry);
+    public static boolean isWithinSimulationDistance(int entityChunkX, int entityChunkZ, int playerChunkX, int playerChunkZ, int simulationDistance, RingGeometry geometry) {
+        int circumference = geometry.circumferenceChunks();
         int canonicalEntityX = Math.floorMod(entityChunkX, circumference);
         int canonicalPlayerX = Math.floorMod(playerChunkX, circumference);
         int directX = Math.abs(canonicalEntityX - canonicalPlayerX);
@@ -37,7 +26,7 @@ public final class RingChunkCoordinates {
      * continuous while server storage remains finite.
      */
     public static int nearestImageChunkX(int canonicalChunkX, int referenceChunkX, RingGeometry geometry) {
-        int circumference = circumferenceChunks(geometry);
+        int circumference = geometry.circumferenceChunks();
         int wrapped = Math.floorMod(canonicalChunkX, circumference);
         long imageIndex = Math.round((referenceChunkX - (double) wrapped) / circumference);
         long result = wrapped + imageIndex * (long) circumference;

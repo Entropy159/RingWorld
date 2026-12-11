@@ -84,7 +84,7 @@ final class DhTerrainSource {
                 && (selected == placeholder || selected == serverAtlas)
                 && RingSurfaceTextureRenderer.displayReady()
                 && now >= nextLookup) {
-            nextLookup = now + 500_000_000L;
+            nextLookup = now + 500000000L;
             var proxy = DhApi.Delayed.worldProxy;
             if (proxy != null && proxy.worldLoaded() && client.player != null) {
                 // The integrated world's level list contains server wrappers. Request the

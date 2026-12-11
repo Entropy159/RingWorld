@@ -22,10 +22,10 @@ import net.minecraft.world.phys.Vec3;
  * {@link Player} overloads read the live state.</p>
  */
 public final class RingPlayerMotion {
-    /** Server packet-handler ticks during which a player cannot be flipped again. */
+    /**
+     * Server packet-handler ticks during which a player cannot be flipped again.
+     */
     public static final int FLIP_COOLDOWN_TICKS = 10;
-
-    private RingPlayerMotion() { }
 
     // ------------------------------------------------------------ pure helpers
 
@@ -39,9 +39,10 @@ public final class RingPlayerMotion {
         return !riding && !creativeFlying && !spectator;
     }
 
-    /** True when this move is scaled: {@link #mayScale} and airborne at the start of the move. */
-    public static boolean scalesMove(boolean riding, boolean onGroundAtStart,
-                                     boolean creativeFlying, boolean spectator) {
+    /**
+     * True when this move is scaled: {@link #mayScale} and airborne at the start of the move.
+     */
+    public static boolean scalesMove(boolean riding, boolean onGroundAtStart, boolean creativeFlying, boolean spectator) {
         return mayScale(riding, creativeFlying, spectator) && !onGroundAtStart;
     }
 
@@ -59,12 +60,16 @@ public final class RingPlayerMotion {
         return expectedSqr + xDistance * xDistance * (1.0 - 1.0 / (k * k));
     }
 
-    /** Physical X velocity behind a scaled X displacement. */
+    /**
+     * Physical X velocity behind a scaled X displacement.
+     */
     public static double physicalX(double displacementX, double k) {
         return k > 1.0 && Double.isFinite(k) ? displacementX / k : displacementX;
     }
 
-    /** True when a move from {@code previousY} to {@code y} crosses the axis going up. */
+    /**
+     * True when a move from {@code previousY} to {@code y} crosses the axis going up.
+     */
     public static boolean crossesAxisUpward(double previousY, double y, double axisY) {
         if (!Double.isFinite(previousY) || !Double.isFinite(y) || !Double.isFinite(axisY)) return false;
         return previousY < axisY && y >= axisY;
@@ -81,17 +86,20 @@ public final class RingPlayerMotion {
         return y >= axisY && y > previousY;
     }
 
-    /** True when at least {@code cooldown} ticks passed since the last flip. */
+    /**
+     * True when at least {@code cooldown} ticks passed since the last flip.
+     */
     public static boolean flipCooldownElapsed(long now, long lastFlip, int cooldown) {
         return now - lastFlip >= cooldown;
     }
 
     // ------------------------------------------------------------- live state
 
-    /** {@link #mayScale} for a live player, including the exemption callbacks. */
+    /**
+     * {@link #mayScale} for a live player, including the exemption callbacks.
+     */
     public static boolean mayScale(Player player) {
-        return mayScale(player.isPassenger(), player.getAbilities().flying, player.isSpectator())
-                && !RingAxis.isMotionExempt(player);
+        return mayScale(player.isPassenger(), player.getAbilities().flying, player.isSpectator()) && !RingAxis.isMotionExempt(player);
     }
 
     /**
@@ -101,8 +109,8 @@ public final class RingPlayerMotion {
      */
     public static Vec3 scaleSelfMove(Player player, Vec3 delta) {
         if (delta.x == 0.0) return delta;
-        if (!scalesMove(player.isPassenger(), player.onGround(),
-                player.getAbilities().flying, player.isSpectator())) return delta;
+        if (!scalesMove(player.isPassenger(), player.onGround(), player.getAbilities().flying, player.isSpectator()))
+            return delta;
         double k = RingAxis.motionScale(player.level(), player.getY());
         if (!(k > 1.0)) return delta;
         // Exemption callbacks belong to other mods; ask them last.

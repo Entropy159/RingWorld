@@ -14,14 +14,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(EuclideanGameEventListenerRegistry.class)
-abstract class GameEventListenerRegistryMixin {
-    @Redirect(method = "getPostableListenerPosition", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/core/BlockPos;distSqr(Lnet/minecraft/core/Vec3i;)D"))
-    private static double ringworld$listenerDistance(BlockPos listenerPos, Vec3i sourcePos,
-            ServerLevel level, Vec3 source, GameEventListener listener) {
+public abstract class GameEventListenerRegistryMixin {
+    @Redirect(method = "getPostableListenerPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;distSqr(Lnet/minecraft/core/Vec3i;)D"))
+    private static double listenerDistance(BlockPos listenerPos, Vec3i sourcePos, ServerLevel level, Vec3 source, GameEventListener listener) {
         if (level.dimension() != Level.OVERWORLD) return listenerPos.distSqr(sourcePos);
-        BlockPos nearby = RingBlockCoordinates.nearestImageBlockPos(BlockPos.containing(source),
-                listenerPos.getX(), RingWorldServer.geometryFor(level));
+        BlockPos nearby = RingBlockCoordinates.nearestImageBlockPos(BlockPos.containing(source), listenerPos.getX(), RingWorldServer.geometryFor(level));
         return listenerPos.distSqr(nearby);
     }
 }

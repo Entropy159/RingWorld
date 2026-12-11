@@ -41,16 +41,26 @@ import java.util.stream.IntStream;
  * the analytic line is used unchanged.
  */
 public final class RingRiverCourse {
-    /** Height of one terrain column at intrinsic (x, z), river excluded. */
+    /**
+     * Height of one terrain column at intrinsic (x, z), river excluded.
+     */
     @FunctionalInterface
-    public interface HeightSampler { int height(int x, int z); }
+    public interface HeightSampler {
+        int height(int x, int z);
+    }
 
     static final int STEP_BLOCKS = 32;
-    /** Candidate sideways offsets from the analytic line are this far apart, in blocks. */
+    /**
+     * Candidate sideways offsets from the analytic line are this far apart, in blocks.
+     */
     private static final int OFFSET_STEP = 8;
-    /** Half-width of the scored channel footprint (the carve reaches ~+/-30 blocks). */
+    /**
+     * Half-width of the scored channel footprint (the carve reaches ~+/-30 blocks).
+     */
     private static final int FOOTPRINT_HALF_BLOCKS = 16;
-    /** Terrain cost = mean + this x peak of (floor - seaLevel) over the footprint. */
+    /**
+     * Terrain cost = mean + this x peak of (floor - seaLevel) over the footprint.
+     */
     private static final double PEAK_WEIGHT = 0.5;
     /**
      * Reward (negative cost) per step for running through wide existing water, scaled by the
@@ -59,18 +69,27 @@ public final class RingRiverCourse {
      * request 2026-11-22). Narrow water costs 0, like land at sea level.
      */
     private static final double WIDE_WATER_BONUS = 8.0;
-    /** "Wide" = a run of underwater samples at least this many blocks across (2 chunks). */
+    /**
+     * "Wide" = a run of underwater samples at least this many blocks across (2 chunks).
+     */
     private static final int MIN_WIDE_WATER_BLOCKS = 32;
     private static final double DISTANCE_COST_PER_BLOCK = 0.02;
     private static final double TURN_COST_PER_BLOCK = 0.10;
-    /** Largest offset change between neighbouring steps (slope 0.5). */
+    /**
+     * Largest offset change between neighbouring steps (slope 0.5).
+     */
     private static final int MAX_TURN = 24;
-    /** Circular blur after the path is chosen, in steps. */
+    /**
+     * Circular blur after the path is chosen, in steps.
+     */
     private static final double BLUR_SIGMA_STEPS = 1.5;
-    /** Diagnostics: a step "crosses high ground" when its centre floor is this far above sea. */
+    /**
+     * Diagnostics: a step "crosses high ground" when its centre floor is this far above sea.
+     */
     private static final int HIGH_GROUND_BLOCKS = 12;
 
-    private record Key(RingGeometry geometry, long seed, RingWorldGenerationSettings settings) { }
+    private record Key(RingGeometry geometry, long seed, RingWorldGenerationSettings settings) {
+    }
 
     private static final Map<Key, RingRiverCourse> COURSES = new ConcurrentHashMap<>();
     private static final Object BUILD_LOCK = new Object();
@@ -102,7 +121,7 @@ public final class RingRiverCourse {
         return BUILDING.get();
     }
 
-    static RingRiverCourse lookup(RingGeometry geometry, long seed, RingWorldGenerationSettings settings) {
+    public static RingRiverCourse lookup(RingGeometry geometry, long seed, RingWorldGenerationSettings settings) {
         return COURSES.get(new Key(geometry, seed, settings));
     }
 
@@ -111,48 +130,44 @@ public final class RingRiverCourse {
      *
      * @param rimThicknessBlocks the wall thickness, so the channel keeps clear of the rims
      */
-    public static void ensure(RingGeometry geometry, long seed, RingWorldGenerationSettings settings,
-                              int seaLevel, int rimThicknessBlocks, HeightSampler sampler) {
+    public static void ensure(RingGeometry geometry, long seed, RingWorldGenerationSettings settings, int seaLevel, int rimThicknessBlocks, HeightSampler sampler) {
         if (geometry == null || !settings.continuousRiver() || BUILDING.get()) return;
         Key key = new Key(geometry, seed, settings);
         if (COURSES.containsKey(key)) return;
         synchronized (BUILD_LOCK) {
             if (COURSES.containsKey(key)) return;
             long started = System.nanoTime();
-            RingRiverCourse course = build(new RingMacroTerrain(geometry, seed, settings),
-                    geometry, seaLevel, rimThicknessBlocks, sampler);
+            RingRiverCourse course = build(new RingMacroTerrain(geometry, seed, settings), geometry, seaLevel, rimThicknessBlocks, sampler);
             COURSES.put(key, course);
-            dev.ringworld.RingWorldMod.LOGGER.info("Built terrain-aware river course in {} ms: {}",
-                    (System.nanoTime() - started) / 1_000_000, course.diagnostics);
+            dev.ringworld.RingWorldMod.LOGGER.info("Built terrain-aware river course in {} ms: {}", (System.nanoTime() - started) / 1000000, course.diagnostics);
         }
     }
 
-    /** Analytic centre {@code z0} at {@code blockX}, nudged toward low ground and kept in band. */
-    double adjust(double blockX, double z0) {
+    /**
+     * Analytic centre {@code z0} at {@code blockX}, nudged toward low ground and kept in band.
+     */
+    public double adjust(double blockX, double z0) {
         double position = blockX / circumference * offsets.length;
         int n = offsets.length;
-        int i1 = Math.floorMod((int)Math.floor(position), n);
+        int i1 = Math.floorMod((int) Math.floor(position), n);
         double t = position - Math.floor(position);
         double p0 = offsets[Math.floorMod(i1 - 1, n)], p1 = offsets[i1];
         double p2 = offsets[(i1 + 1) % n], p3 = offsets[(i1 + 2) % n];
         // Periodic Catmull-Rom: smooth through the samples, no kinks every step.
-        double offset = 0.5 * (2.0 * p1 + (-p0 + p2) * t
-                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
-                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t);
+        double offset = 0.5 * (2.0 * p1 + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t);
         return Math.max(-limit, Math.min(limit, z0 + offset));
     }
 
-    private static RingRiverCourse build(RingMacroTerrain macro, RingGeometry geometry, int seaLevel,
-                                         int rimThicknessBlocks, HeightSampler sampler) {
+    private static RingRiverCourse build(RingMacroTerrain macro, RingGeometry geometry, int seaLevel, int rimThicknessBlocks, HeightSampler sampler) {
         double circumference = geometry.circumferenceBlocks();
-        int steps = Math.max(16, (int)Math.round(circumference / STEP_BLOCKS));
+        int steps = Math.max(16, (int) Math.round(circumference / STEP_BLOCKS));
         double maxWidth = Math.max(6.0, Math.min(15.0, geometry.widthBlocks() * 0.055)) * 1.08;
         double corridorHalf = maxWidth + Math.max(5.0, maxWidth * 0.65);
         double room = Math.max(4.0, geometry.widthBlocks() * 0.21);
         double limit = Math.max(room, geometry.widthBlocks() / 2.0 - rimThicknessBlocks - corridorHalf - 4.0);
         // Offsets from the analytic line wide enough to reach either edge of the usable band
         // from anywhere the analytic line can be.
-        int maxOffset = (int)Math.ceil(2.0 * limit / OFFSET_STEP) * OFFSET_STEP;
+        int maxOffset = (int) Math.ceil(2.0 * limit / OFFSET_STEP) * OFFSET_STEP;
         int states = 2 * maxOffset / OFFSET_STEP + 1;
         int zero = maxOffset / OFFSET_STEP;
         int footprint = FOOTPRINT_HALF_BLOCKS / OFFSET_STEP;
@@ -173,10 +188,11 @@ public final class RingRiverCourse {
                 int[][] floor = new int[2][states];
                 boolean[][] wide = new boolean[2][states];
                 for (int row = 0; row < 2; row++) {
-                    int x = (int)Math.round(x0 + row * STEP_BLOCKS / 2.0);
+                    int x = (int) Math.round(x0 + row * STEP_BLOCKS / 2.0);
                     double zr = macro.analyticRiverCenterZ(x);
                     for (int s = 0; s < states; s++) {
-                        if (inBand[s]) floor[row][s] = sampler.height(x, (int)Math.round(zr + s * OFFSET_STEP - maxOffset));
+                        if (inBand[s])
+                            floor[row][s] = sampler.height(x, (int) Math.round(zr + s * OFFSET_STEP - maxOffset));
                     }
                     markWideWater(floor[row], inBand, seaLevel, wide[row]);
                 }
@@ -184,7 +200,10 @@ public final class RingRiverCourse {
                     centreFloor[i][s] = floor[0][s];
                     centreWide[i][s] = inBand[s] && wide[0][s];
                     wideAvailable[i] |= centreWide[i][s];
-                    if (!inBand[s]) { cost[i][s] = Double.POSITIVE_INFINITY; continue; }
+                    if (!inBand[s]) {
+                        cost[i][s] = Double.POSITIVE_INFINITY;
+                        continue;
+                    }
                     double sum = 0.0, peak = 0.0;
                     int samples = 0, wideSamples = 0;
                     for (int row = 0; row < 2; row++) {
@@ -197,8 +216,7 @@ public final class RingRiverCourse {
                             if (wide[row][f]) wideSamples++;
                         }
                     }
-                    double terrain = sum / samples + PEAK_WEIGHT * peak
-                            - WIDE_WATER_BONUS * wideSamples / (double)samples;
+                    double terrain = sum / samples + PEAK_WEIGHT * peak - WIDE_WATER_BONUS * wideSamples / (double) samples;
                     cost[i][s] = terrain + DISTANCE_COST_PER_BLOCK * Math.abs(s * OFFSET_STEP - maxOffset);
                 }
             } finally {
@@ -210,7 +228,7 @@ public final class RingRiverCourse {
         int laps = 2 * steps;
         double[] best = new double[states];
         int[][] from = new int[laps][states];
-        for (int s = 0; s < states; s++) best[s] = cost[0][s];
+        System.arraycopy(cost[0], 0, best, 0, states);
         int maxTurnStates = MAX_TURN / OFFSET_STEP;
         for (int k = 1; k < laps; k++) {
             double[] next = new double[states];
@@ -221,7 +239,10 @@ public final class RingRiverCourse {
                     int p = s + d;
                     if (p < 0 || p >= states) continue;
                     double value = best[p] + TURN_COST_PER_BLOCK * Math.abs(d) * OFFSET_STEP;
-                    if (value < bestValue) { bestValue = value; bestFrom = p; }
+                    if (value < bestValue) {
+                        bestValue = value;
+                        bestFrom = p;
+                    }
                 }
                 next[s] = bestValue + cost[k % steps][s];
                 from[k][s] = bestFrom;
@@ -244,7 +265,7 @@ public final class RingRiverCourse {
         if (!anyFinite) java.util.Arrays.fill(raw, 0.0);
 
         // Light circular blur: smooths the 8-block quantisation and closes the seam.
-        int radius = (int)Math.ceil(BLUR_SIGMA_STEPS * 3.0);
+        int radius = (int) Math.ceil(BLUR_SIGMA_STEPS * 3.0);
         double[] offsets = new double[steps];
         for (int i = 0; i < steps; i++) {
             double sum = 0.0, weight = 0.0;
@@ -256,18 +277,19 @@ public final class RingRiverCourse {
             offsets[i] = sum / weight;
         }
 
-        String diagnostics = String.format(java.util.Locale.ROOT,
-                "%d steps, band +/-%.0f; analytic line: %s; course: %s",
-                steps, limit,
-                describe(centreFloor, centreWide, wideAvailable, i -> zero, seaLevel),
-                describe(centreFloor, centreWide, wideAvailable, i -> chosen[i], seaLevel));
+        String diagnostics = String.format("%d steps, band +/-%.0f; analytic line: %s; course: %s", steps, limit, describe(centreFloor, centreWide, wideAvailable, i -> zero, seaLevel), describe(centreFloor, centreWide, wideAvailable, i -> chosen[i], seaLevel));
         return new RingRiverCourse(circumference, limit, offsets, diagnostics);
     }
 
-    /** Marks runs of underwater samples (floor below the sea surface) at least 2 chunks wide. */
+    /**
+     * Marks runs of underwater samples (floor below the sea surface) at least 2 chunks wide.
+     */
     private static void markWideWater(int[] floor, boolean[] inBand, int seaLevel, boolean[] wide) {
         for (int s = 0; s < floor.length; ) {
-            if (!inBand[s] || floor[s] >= seaLevel) { s++; continue; }
+            if (!inBand[s] || floor[s] >= seaLevel) {
+                s++;
+                continue;
+            }
             int end = s;
             while (end + 1 < floor.length && inBand[end + 1] && floor[end + 1] < seaLevel) end++;
             if ((end - s + 1) * OFFSET_STEP >= MIN_WIDE_WATER_BLOCKS) {
@@ -277,8 +299,7 @@ public final class RingRiverCourse {
         }
     }
 
-    private static String describe(int[][] floor, boolean[][] wide, boolean[] wideAvailable,
-                                   java.util.function.IntUnaryOperator path, int seaLevel) {
+    private static String describe(int[][] floor, boolean[][] wide, boolean[] wideAvailable, java.util.function.IntUnaryOperator path, int seaLevel) {
         int high = 0, inWide = 0, landBesideWide = 0;
         for (int i = 0; i < floor.length; i++) {
             int s = path.applyAsInt(i);
@@ -292,8 +313,6 @@ public final class RingRiverCourse {
             for (int v : row) if (v != 0) lowest = Math.min(lowest, v);
             if (lowest != Integer.MAX_VALUE && lowest - seaLevel >= HIGH_GROUND_BLOCKS) unavoidableHigh++;
         }
-        return String.format(java.util.Locale.ROOT,
-                "%d high-ground (%d with the whole band high), %d in wide water, %d on land while wide water was in band",
-                high, unavoidableHigh, inWide, landBesideWide);
+        return String.format("%d high-ground (%d with the whole band high), %d in wide water, %d on land while wide water was in band", high, unavoidableHigh, inWide, landBesideWide);
     }
 }

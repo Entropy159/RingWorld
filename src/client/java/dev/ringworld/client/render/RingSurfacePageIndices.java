@@ -4,16 +4,18 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 
-/** Worker-side compaction of an already packed POSITION_TEX_COLOR triangle list.
- * Offsets used by layer culling remain offsets in the original triangle order. */
-final class RingSurfacePageIndices {
-    static final int PAGE_VERTICES = 6 * 24_576;
+/**
+ * Worker-side compaction of an already packed POSITION_TEX_COLOR triangle list.
+ * Offsets used by layer culling remain offsets in the original triangle order.
+ */
+public final class RingSurfacePageIndices {
+    static final int PAGE_VERTICES = 6 * 24576;
     static final int STRIDE = 24;
-    private static final int MAX_UNIQUE = 65_535;
+    private static final int MAX_UNIQUE = 65535;
 
-    private RingSurfacePageIndices() {}
-
-    /** Zero denotes a regular non-indexed page. The two streams fit inside the original page. */
+    /**
+     * Zero denotes a regular non-indexed page. The two streams fit inside the original page.
+     */
     static int[] pack(ByteBuffer data, int vertices, int stride) {
         int[] counts = new int[Math.ceilDiv(vertices, PAGE_VERTICES)];
         if (vertices == 0 || stride != STRIDE) return counts;
@@ -33,11 +35,11 @@ final class RingSurfacePageIndices {
                 long b = bytes.getLong(origin + 8);
                 long c = bytes.getLong(origin + 16);
                 long hash = (a ^ Long.rotateLeft(b, 21) ^ Long.rotateLeft(c, 43)) * 0x9e3779b97f4a7c15L;
-                int slot = (int)(hash ^ (hash >>> 32)) & (table.length - 1);
+                int slot = Long.hashCode(hash) & (table.length - 1);
                 while (table[slot] != 0) {
                     int previous = sources[table[slot] - 1];
-                    if (bytes.getLong(previous) == a && bytes.getLong(previous + 8) == b
-                            && bytes.getLong(previous + 16) == c) break;
+                    if (bytes.getLong(previous) == a && bytes.getLong(previous + 8) == b && bytes.getLong(previous + 16) == c)
+                        break;
                     slot = (slot + 1) & (table.length - 1);
                 }
                 if (table[slot] == 0) {
@@ -48,7 +50,7 @@ final class RingSurfacePageIndices {
                     sources[unique++] = origin;
                     table[slot] = unique;
                 }
-                indices[i] = (short)(table[slot] - 1);
+                indices[i] = (short) (table[slot] - 1);
             }
             if (unique == 0 || unique * stride + length * Short.BYTES >= length * stride) continue;
             counts[page] = unique;

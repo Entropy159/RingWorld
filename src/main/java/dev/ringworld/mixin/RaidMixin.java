@@ -12,6 +12,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -21,16 +22,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Keeps the active raid centre, retention, and wave probes local through X=0/C. */
+/**
+ * Keeps the active raid centre, retention, and wave probes local through X=0/C.
+ */
 @Mixin(Raid.class)
-abstract class RaidMixin {
-    @Shadow private BlockPos center;
+public abstract class RaidMixin {
+    @Shadow
+    private BlockPos center;
 
-    @Redirect(
-            method = {"tick", "updateRaiders", "findRandomSpawnPos"},
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/server/level/ServerLevel;isVillage(Lnet/minecraft/core/BlockPos;)Z"))
-    private boolean ringworld$periodicVillage(ServerLevel world, BlockPos pos) {
+    @Redirect(method = {"tick", "updateRaiders", "findRandomSpawnPos"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;isVillage(Lnet/minecraft/core/BlockPos;)Z"))
+    private boolean periodicVillage(ServerLevel world, BlockPos pos) {
         if (world.dimension() != Level.OVERWORLD) return world.isVillage(pos);
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         for (int imageX : RingRaidSupport.periodicQueryXs(geometry, pos.getX())) {
@@ -40,7 +41,7 @@ abstract class RaidMixin {
     }
 
     @Inject(method = "moveRaidCenterToNearbyVillageSection", at = @At("HEAD"), cancellable = true)
-    private void ringworld$moveCenterPeriodically(ServerLevel world, CallbackInfo ci) {
+    private void moveCenterPeriodically(ServerLevel world, CallbackInfo ci) {
         if (world.dimension() != Level.OVERWORLD) return;
 
         RingGeometry geometry = RingWorldServer.geometryFor(world);
@@ -55,69 +56,50 @@ abstract class RaidMixin {
         double nearestDistance = Double.POSITIVE_INFINITY;
         for (SectionPos section : canonicalSections.values()) {
             BlockPos candidate = section.center();
-            if (!ringworld$periodicVillage(world, candidate)) continue;
-            double distance = RingRaidSupport.periodicDistanceSquared(
-                    geometry,
-                    center.getX(), center.getY(), center.getZ(),
-                    candidate.getX(), candidate.getY(), candidate.getZ());
+            if (!periodicVillage(world, candidate)) continue;
+            double distance = RingRaidSupport.periodicDistanceSquared(geometry, center.getX(), center.getY(), center.getZ(), candidate.getX(), candidate.getY(), candidate.getZ());
             if (distance < nearestDistance) {
                 nearest = candidate;
                 nearestDistance = distance;
             }
         }
-        if (nearest != null) center = ringworld$canonical(geometry, nearest);
+        if (nearest != null) center = canonical(geometry, nearest);
         ci.cancel();
     }
 
-    @Redirect(
-            method = "updateRaiders",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/core/BlockPos;distSqr(Lnet/minecraft/core/Vec3i;)D"))
-    private double ringworld$periodicRaiderDistance(
-            BlockPos raidCenter, Vec3i raiderPos, ServerLevel world) {
+    @Redirect(method = "updateRaiders", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;distSqr(Lnet/minecraft/core/Vec3i;)D"))
+    private double periodicRaiderDistance(BlockPos raidCenter, Vec3i raiderPos, ServerLevel world) {
         if (world.dimension() != Level.OVERWORLD) return raidCenter.distSqr(raiderPos);
-        return RingRaidSupport.periodicDistanceSquared(
-                RingWorldServer.geometryFor(world),
-                raidCenter.getX(), raidCenter.getY(), raidCenter.getZ(),
-                raiderPos.getX(), raiderPos.getY(), raiderPos.getZ());
+        return RingRaidSupport.periodicDistanceSquared(RingWorldServer.geometryFor(world), raidCenter.getX(), raidCenter.getY(), raidCenter.getZ(), raiderPos.getX(), raiderPos.getY(), raiderPos.getZ());
     }
 
-    @Redirect(
-            method = "findRandomSpawnPos",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/server/level/ServerLevel;getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"))
-    private int ringworld$canonicalSpawnHeight(
-            ServerLevel world, Heightmap.Types type, int blockX, int blockZ) {
+    @Redirect(method = "findRandomSpawnPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"))
+    private int canonicalSpawnHeight(ServerLevel world, Heightmap.Types type, int blockX, int blockZ) {
         if (world.dimension() != Level.OVERWORLD) return world.getHeight(type, blockX, blockZ);
         return world.getHeight(type, RingWorldServer.geometryFor(world).wrapBlockX(blockX), blockZ);
     }
 
-    @Redirect(
-            method = "findRandomSpawnPos",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/server/level/ServerLevel;hasChunksAt(IIII)Z"))
-    private boolean ringworld$canonicalSpawnChunks(
-            ServerLevel world, int minBlockX, int minBlockZ, int maxBlockX, int maxBlockZ) {
+    @Redirect(method = "findRandomSpawnPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;hasChunksAt(IIII)Z"))
+    private boolean canonicalSpawnChunks(ServerLevel world, int minBlockX, int minBlockZ, int maxBlockX, int maxBlockZ) {
         if (world.dimension() != Level.OVERWORLD) {
             return world.hasChunksAt(minBlockX, minBlockZ, maxBlockX, maxBlockZ);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(world);
-        for (RingRaidSupport.XWindow window
-                : RingRaidSupport.canonicalBlockWindows(geometry, minBlockX, maxBlockX)) {
+        for (RingRaidSupport.XWindow window : RingRaidSupport.canonicalBlockWindows(geometry, minBlockX, maxBlockX)) {
             if (!world.hasChunksAt(window.minX(), minBlockZ, window.maxX(), maxBlockZ)) return false;
         }
         return true;
     }
 
     @Inject(method = "findRandomSpawnPos", at = @At("RETURN"), cancellable = true)
-    private void ringworld$canonicalSpawnResult(
-            ServerLevel world, int attempts, CallbackInfoReturnable<BlockPos> cir) {
+    private void canonicalSpawnResult(ServerLevel world, int attempts, CallbackInfoReturnable<BlockPos> cir) {
         BlockPos result = cir.getReturnValue();
         if (result == null || world.dimension() != Level.OVERWORLD) return;
-        cir.setReturnValue(ringworld$canonical(RingWorldServer.geometryFor(world), result));
+        cir.setReturnValue(canonical(RingWorldServer.geometryFor(world), result));
     }
 
-    private static BlockPos ringworld$canonical(RingGeometry geometry, BlockPos pos) {
+    @Unique
+    private static BlockPos canonical(RingGeometry geometry, BlockPos pos) {
         int x = geometry.wrapBlockX(pos.getX());
         return x == pos.getX() ? pos.immutable() : new BlockPos(x, pos.getY(), pos.getZ());
     }

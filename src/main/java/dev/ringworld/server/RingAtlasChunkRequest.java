@@ -13,23 +13,19 @@ import java.util.function.Supplier;
  * ticket until the completed chunk has been consumed there. The release is
  * idempotent so cancellation and world unload cannot leak a loading ticket.</p>
  */
-final class RingAtlasChunkRequest<T> implements AutoCloseable {
+public final class RingAtlasChunkRequest<T> implements AutoCloseable {
     private final CompletableFuture<?> loadFuture;
     private final Supplier<T> loadedResult;
     private final Runnable release;
     private boolean closed;
 
-    private RingAtlasChunkRequest(CompletableFuture<?> loadFuture,
-                                  Supplier<T> loadedResult,
-                                  Runnable release) {
+    private RingAtlasChunkRequest(CompletableFuture<?> loadFuture, Supplier<T> loadedResult, Runnable release) {
         this.loadFuture = Objects.requireNonNull(loadFuture, "chunk load returned no future");
         this.loadedResult = Objects.requireNonNull(loadedResult, "loadedResult");
         this.release = Objects.requireNonNull(release, "release");
     }
 
-    static <T> RingAtlasChunkRequest<T> start(Supplier<CompletableFuture<?>> load,
-                                               Supplier<T> loadedResult,
-                                               Runnable release) {
+    public static <T> RingAtlasChunkRequest<T> start(Supplier<CompletableFuture<?>> load, Supplier<T> loadedResult, Runnable release) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(release, "release");
         Objects.requireNonNull(loadedResult, "loadedResult");
@@ -42,23 +38,26 @@ final class RingAtlasChunkRequest<T> implements AutoCloseable {
             // this failed future until close/cancel succeeds, blocking replacement.
             future = CompletableFuture.failedFuture(failure);
         } catch (Error failure) {
-            try { release.run(); }
-            catch (RuntimeException | Error releaseFailure) { failure.addSuppressed(releaseFailure); }
+            try {
+                release.run();
+            } catch (RuntimeException | Error releaseFailure) {
+                failure.addSuppressed(releaseFailure);
+            }
             throw failure;
         }
         return new RingAtlasChunkRequest<>(future, loadedResult, release);
     }
 
-    boolean isDone() {
+    public boolean isDone() {
         return loadFuture.isDone();
     }
 
-    T joinResult() {
+    public T joinResult() {
         loadFuture.join();
         return loadedResult.get();
     }
 
-    void cancel() {
+    public void cancel() {
         cancelWithReleaseAttempts(1);
     }
 
@@ -67,7 +66,7 @@ final class RingAtlasChunkRequest<T> implements AutoCloseable {
      * release failure. Retry synchronously there, while retaining the same
      * request and preserving fail-closed behavior if every attempt fails.
      */
-    void cancelWithReleaseAttempts(int maxAttempts) {
+    public void cancelWithReleaseAttempts(int maxAttempts) {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be positive");
         }

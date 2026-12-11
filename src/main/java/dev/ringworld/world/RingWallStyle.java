@@ -2,36 +2,30 @@ package dev.ringworld.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 import java.util.Arrays;
 import java.util.Optional;
 
-/** Immutable, loader-neutral appearance policy for both finite rim walls. */
-public record RingWallStyle(int thicknessBlocks, Palette palette, Pattern pattern,
-                            int decayPercent, int formatVersion) {
+/**
+ * Immutable, loader-neutral appearance policy for both finite rim walls.
+ */
+public record RingWallStyle(int thicknessBlocks, Palette palette, Pattern pattern, int decayPercent,
+                            int formatVersion) {
     public static final int FORMAT_VERSION = 1;
     public static final int MIN_THICKNESS = 1;
     public static final int MAX_THICKNESS = 32;
 
-    /** Exact appearance used by worlds created before configurable walls. */
-    public static final RingWallStyle LEGACY = new RingWallStyle(
-            5, Palette.WEATHERED, Pattern.CLUSTERED, 0, FORMAT_VERSION);
-    public static final RingWallStyle DEFAULT = new RingWallStyle(
-            5, Palette.INDUSTRIAL, Pattern.ENGINEERED, 25, FORMAT_VERSION);
+    /**
+     * Exact appearance used by worlds created before configurable walls.
+     */
+    public static final RingWallStyle LEGACY = new RingWallStyle(5, Palette.WEATHERED, Pattern.CLUSTERED, 0, FORMAT_VERSION);
+    public static final RingWallStyle DEFAULT = new RingWallStyle(5, Palette.INDUSTRIAL, Pattern.ENGINEERED, 25, FORMAT_VERSION);
 
-    public static final Codec<RingWallStyle> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.fieldOf("thickness").forGetter(RingWallStyle::thicknessBlocks),
-            Codec.INT.fieldOf("palette").xmap(Palette::fromId, Palette::id)
-                    .forGetter(RingWallStyle::palette),
-            Codec.INT.fieldOf("pattern").xmap(Pattern::fromId, Pattern::id)
-                    .forGetter(RingWallStyle::pattern),
-            Codec.INT.fieldOf("decay").forGetter(RingWallStyle::decayPercent),
-            Codec.INT.fieldOf("format").forGetter(RingWallStyle::formatVersion)
-    ).apply(instance, RingWallStyle::new));
+    public static final Codec<RingWallStyle> CODEC = RecordCodecBuilder.create(instance -> instance.group(Codec.INT.fieldOf("thickness").forGetter(RingWallStyle::thicknessBlocks), Codec.STRING.fieldOf("palette").xmap(Palette::valueOf, Palette::name).forGetter(RingWallStyle::palette), Codec.STRING.fieldOf("pattern").xmap(Pattern::valueOf, Pattern::name).forGetter(RingWallStyle::pattern), Codec.INT.fieldOf("decay").forGetter(RingWallStyle::decayPercent), Codec.INT.fieldOf("format").forGetter(RingWallStyle::formatVersion)).apply(instance, RingWallStyle::new));
 
     public RingWallStyle {
         if (thicknessBlocks < MIN_THICKNESS || thicknessBlocks > MAX_THICKNESS) {
-            throw new IllegalArgumentException("rim thickness must be between "
-                    + MIN_THICKNESS + " and " + MAX_THICKNESS + " blocks");
+            throw new IllegalArgumentException("rim thickness must be between " + MIN_THICKNESS + " and " + MAX_THICKNESS + " blocks");
         }
         if (palette == null) throw new IllegalArgumentException("rim palette is required");
         if (pattern == null) throw new IllegalArgumentException("rim pattern is required");
@@ -43,8 +37,7 @@ public record RingWallStyle(int thicknessBlocks, Palette palette, Pattern patter
         }
     }
 
-    public static RingWallStyle custom(int thicknessBlocks, Palette palette,
-                                       Pattern pattern, int decayPercent) {
+    public static RingWallStyle custom(int thicknessBlocks, Palette palette, Pattern pattern, int decayPercent) {
         return new RingWallStyle(thicknessBlocks, palette, pattern, decayPercent, FORMAT_VERSION);
     }
 
@@ -53,65 +46,48 @@ public record RingWallStyle(int thicknessBlocks, Palette palette, Pattern patter
     }
 
     public enum Palette {
-        WEATHERED(0, "Weathered stone", "Cobble, mossy cobble, stone, andesite"),
-        ANCIENT(1, "Ancient masonry", "Stone brick, cracked, mossy, cobble"),
-        NATURAL(2, "Natural rock", "Stone, tuff, andesite, cobble, moss"),
-        ALLOY(3, "Ring alloy", "Smooth stone, diorite, quartz, prismarine"),
-        INDUSTRIAL(4, "RingWorld", "Deepslate, basalt, copper, 0.1% lanterns"),
-        OVERGROWN(5, "Overgrown ruin", "Stone brick, mossy, cracked, moss"),
-        MONOLITH(6, "Clean monolith", "Smooth stone, calcite, polished andesite"),
-        NETHER(7, "Nether fortress", "Nether brick, red brick, blackstone, magma"),
-        OBSIDIAN(8, "Obsidian bastion", "Obsidian, crying, blackstone, amethyst"),
-        WOOD(9, "Timber rampart", "Oak, spruce, dark oak, stripped timber");
+        WEATHERED("Weathered stone", "Cobble, mossy cobble, stone, andesite"), ANCIENT("Ancient masonry", "Stone brick, cracked, mossy, cobble"), NATURAL("Natural rock", "Stone, tuff, andesite, cobble, moss"), ALLOY("Ring alloy", "Smooth stone, diorite, quartz, prismarine"), INDUSTRIAL("RingWorld", "Deepslate, basalt, copper, 0.1% lanterns"), OVERGROWN("Overgrown ruin", "Stone brick, mossy, cracked, moss"), MONOLITH("Clean monolith", "Smooth stone, calcite, polished andesite"), NETHER("Nether fortress", "Nether brick, red brick, blackstone, magma"), OBSIDIAN("Obsidian bastion", "Obsidian, crying, blackstone, amethyst"), WOOD("Timber rampart", "Oak, spruce, dark oak, stripped timber");
 
-        private final int id;
         private final String label;
         private final String materials;
 
-        Palette(int id, String label, String materials) {
-            this.id = id;
+        Palette(String label, String materials) {
             this.label = label;
             this.materials = materials;
         }
 
-        public int id() { return id; }
-        public String label() { return label; }
-        public String materials() { return materials; }
+        public String label() {
+            return label;
+        }
+
+        public String materials() {
+            return materials;
+        }
 
         public Palette next() {
             Palette[] values = values();
             return values[(ordinal() + 1) % values.length];
         }
-
-        public static Palette fromId(int id) {
-            return Arrays.stream(values()).filter(value -> value.id == id).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("unknown rim palette " + id));
-        }
     }
 
     public enum Pattern {
-        CLUSTERED(0, "Clustered"),
-        MASONRY(1, "Masonry"),
-        STRATA(2, "Strata"),
-        PANELS(3, "Panels & ribs"),
-        GRADIENT(4, "Gradient"),
-        HYBRID(5, "Hybrid"),
-        ENGINEERED(6, "RingWorld Structure");
+        CLUSTERED("Clustered"), MASONRY("Masonry"), STRATA("Strata"), PANELS("Panels & ribs"), GRADIENT("Gradient"), HYBRID("Hybrid"), ENGINEERED("RingWorld Structure");
 
-        private final int id;
         private final String label;
 
-        Pattern(int id, String label) {
-            this.id = id;
+        Pattern(String label) {
             this.label = label;
         }
 
-        public int id() { return id; }
-        public String label() { return label; }
+        public String label() {
+            return label;
+        }
 
-        /** Patterns offered for new worlds. Retired IDs remain decodable for old saves. */
+        /**
+         * Patterns offered for new worlds. Retired IDs remain decodable for old saves.
+         */
         public static Pattern[] selectableValues() {
-            return new Pattern[] { ENGINEERED, MASONRY, GRADIENT };
+            return new Pattern[]{ENGINEERED, MASONRY, GRADIENT};
         }
 
         public Pattern next() {
@@ -123,24 +99,10 @@ public record RingWallStyle(int thicknessBlocks, Palette palette, Pattern patter
             }
             return ENGINEERED;
         }
-
-        public static Pattern fromId(int id) {
-            return Arrays.stream(values()).filter(value -> value.id == id).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("unknown rim pattern " + id));
-        }
     }
 
     public enum Preset {
-        WEATHERED_FORTIFICATION("Weathered", 5, Palette.WEATHERED, Pattern.MASONRY, 25),
-        ANCIENT_MASONRY("Ancient", 6, Palette.ANCIENT, Pattern.MASONRY, 40),
-        NATURAL_ESCARPMENT("Escarpment", 8, Palette.NATURAL, Pattern.GRADIENT, 15),
-        RING_ALLOY("Ring alloy", 5, Palette.ALLOY, Pattern.ENGINEERED, 5),
-        INDUSTRIAL_SUPERSTRUCTURE("RingWorld", 7, Palette.INDUSTRIAL, Pattern.ENGINEERED, 10),
-        OVERGROWN_RUIN("Overgrown", 6, Palette.OVERGROWN, Pattern.MASONRY, 70),
-        CLEAN_MONOLITH("Monolith", 4, Palette.MONOLITH, Pattern.ENGINEERED, 0),
-        NETHER_FORTRESS("Nether", 7, Palette.NETHER, Pattern.MASONRY, 25),
-        OBSIDIAN_BASTION("Obsidian", 5, Palette.OBSIDIAN, Pattern.ENGINEERED, 8),
-        TIMBER_RAMPART("Wood", 4, Palette.WOOD, Pattern.ENGINEERED, 20);
+        WEATHERED_FORTIFICATION("Weathered", 5, Palette.WEATHERED, Pattern.MASONRY, 25), ANCIENT_MASONRY("Ancient", 6, Palette.ANCIENT, Pattern.MASONRY, 40), NATURAL_ESCARPMENT("Escarpment", 8, Palette.NATURAL, Pattern.GRADIENT, 15), RING_ALLOY("Ring alloy", 5, Palette.ALLOY, Pattern.ENGINEERED, 5), INDUSTRIAL_SUPERSTRUCTURE("RingWorld", 7, Palette.INDUSTRIAL, Pattern.ENGINEERED, 10), OVERGROWN_RUIN("Overgrown", 6, Palette.OVERGROWN, Pattern.MASONRY, 70), CLEAN_MONOLITH("Monolith", 4, Palette.MONOLITH, Pattern.ENGINEERED, 0), NETHER_FORTRESS("Nether", 7, Palette.NETHER, Pattern.MASONRY, 25), OBSIDIAN_BASTION("Obsidian", 5, Palette.OBSIDIAN, Pattern.ENGINEERED, 8), TIMBER_RAMPART("Wood", 4, Palette.WOOD, Pattern.ENGINEERED, 20);
 
         private final String label;
         private final RingWallStyle style;
@@ -150,14 +112,21 @@ public record RingWallStyle(int thicknessBlocks, Palette palette, Pattern patter
             this.style = new RingWallStyle(thickness, palette, pattern, decay, FORMAT_VERSION);
         }
 
-        public String label() { return label; }
-        public RingWallStyle style() { return style; }
-        public String descriptor() {
-            return style.thicknessBlocks() + " thick · " + style.pattern().label()
-                    + " · " + style.decayPercent() + "% decay";
+        public String label() {
+            return label;
         }
 
-        public String materials() { return style.palette().materials(); }
+        public RingWallStyle style() {
+            return style;
+        }
+
+        public String descriptor() {
+            return style.thicknessBlocks() + " thick · " + style.pattern().label() + " · " + style.decayPercent() + "% decay";
+        }
+
+        public String materials() {
+            return style.palette().materials();
+        }
 
         public Preset next() {
             Preset[] values = values();

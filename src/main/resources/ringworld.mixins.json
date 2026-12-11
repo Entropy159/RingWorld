@@ -2,6 +2,7 @@
   "required": true,
   "package": "dev.ringworld.mixin",
   "compatibilityLevel": "${java}",
+  "plugin": "dev.ringworld.server.RingOptionalChunkMixins",
   "mixins": [],
   "injectors": {
     "defaultRequire": 1

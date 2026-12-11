@@ -11,28 +11,34 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Lets a generation region address canonical holders through a local seam alias. */
+/**
+ * Lets a generation region address canonical holders through a local seam alias.
+ */
 @Mixin(StaticCache2D.class)
-abstract class BoundedRegionArrayMixin {
-    @Shadow @Final private int minX;
-    @Shadow @Final private int sizeX;
-    @Unique private int ringworld$circumferenceChunks;
+public abstract class BoundedRegionArrayMixin {
+    @Shadow
+    @Final
+    private int minX;
+    @Shadow
+    @Final
+    private int sizeX;
+    @Unique
+    private int circumferenceChunks;
 
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void ringworld$markPeriodicRegion(CallbackInfo ci) {
-        ringworld$circumferenceChunks = RingRegionContext.activeCircumferenceChunks();
+    private void markPeriodicRegion(CallbackInfo ci) {
+        circumferenceChunks = RingRegionContext.activeCircumferenceChunks();
     }
 
     // 26.3 maps generation holders into a new cache after the loader scope ends.
     @Inject(method = "map", at = @At("RETURN"))
-    private void ringworld$preservePeriodicityOnMappedCache(
-            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<StaticCache2D<?>> cir) {
-        ((BoundedRegionArrayMixin)(Object)cir.getReturnValue()).ringworld$circumferenceChunks = ringworld$circumferenceChunks;
+    private void preservePeriodicityOnMappedCache(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<StaticCache2D<?>> cir) {
+        ((BoundedRegionArrayMixin) (Object) cir.getReturnValue()).circumferenceChunks = circumferenceChunks;
     }
 
-    @ModifyVariable(method = {"get", "contains"}, at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private int ringworld$projectPeriodicXIntoRegion(int x) {
-        int circumference = ringworld$circumferenceChunks;
+    @ModifyVariable(method = {"get", "contains"}, at = @At("HEAD"), argsOnly = true, name = "x")
+    private int projectPeriodicXIntoRegion(int x) {
+        int circumference = circumferenceChunks;
         if (circumference <= 0 || (x >= minX && x < minX + sizeX)) return x;
         int projected = x - Math.floorDiv(x - minX, circumference) * circumference;
         if (projected < minX) projected += circumference;

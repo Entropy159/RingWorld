@@ -1,5 +1,6 @@
 package dev.ringworld.mixin.c2me;
 
+//? if c2me {
 import dev.ringworld.world.RingSourceNoiseRouter;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -13,17 +14,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(RandomState.class)
-abstract class SeededNoiseRouterMixin implements RingSourceNoiseRouter {
-    @Shadow @Final private NoiseRouter router;
-    @Unique private NoiseRouter ringworld$seeded;
+public abstract class SeededNoiseRouterMixin implements RingSourceNoiseRouter {
+    @Shadow
+    @Final
+    private NoiseRouter router;
+    @Unique
+    private NoiseRouter seeded;
 
     // Capture vanilla's seeded graph before optional density compilers replace its nodes.
-    @Inject(method = "<init>", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, ordinal = 0,
-            target = "Lnet/minecraft/world/level/levelgen/RandomState;router:Lnet/minecraft/world/level/levelgen/NoiseRouter;",
-            shift = At.Shift.AFTER))
-    private void ringworld$rememberSeededRouter(CallbackInfo ci) {
-        ringworld$seeded = router;
+    @Inject(method = "<init>", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, ordinal = 0, target = "Lnet/minecraft/world/level/levelgen/RandomState;router:Lnet/minecraft/world/level/levelgen/NoiseRouter;", shift = At.Shift.AFTER))
+    private void rememberSeededRouter(CallbackInfo ci) {
+        seeded = router;
     }
 
-    @Override public NoiseRouter ringworld$seededRouter() { return ringworld$seeded; }
+    @Override
+    public NoiseRouter ringworld$seededRouter() {
+        return seeded;
+    }
 }
+//?}

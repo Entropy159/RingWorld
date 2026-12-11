@@ -10,16 +10,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Tags the overworld clock instance so only it reports local time; see {@link RingLocalClock}. */
+/**
+ * Tags the overworld clock instance so only it reports local time; see {@link RingLocalClock}.
+ */
 @Mixin(ClientClockManager.class)
-abstract class ClientClockManagerMixin {
-    @Inject(method = "getInstance(Lnet/minecraft/core/Holder;)Lnet/minecraft/client/ClientClockManager$ClientClockInstance;",
-            at = @At("RETURN"))
-    private void ringworld$markOverworldClock(Holder<WorldClock> clock,
-                                              CallbackInfoReturnable<ClientClockManager.ClientClockInstance> cir) {
-        if (clock.is(WorldClocks.OVERWORLD) && cir.getReturnValue() instanceof RingLocalClock.Marked marked
-                && !marked.ringworld$isOverworld()) {
-            marked.ringworld$markOverworld();
+public abstract class ClientClockManagerMixin {
+    @Inject(method = "getInstance(Lnet/minecraft/core/Holder;)Lnet/minecraft/client/ClientClockManager$ClientClockInstance;", at = @At("RETURN"))
+    private void markOverworldClock(Holder<WorldClock> clock, CallbackInfoReturnable<ClientClockManager.ClientClockInstance> cir) {
+        if (clock.is(WorldClocks.OVERWORLD) && cir.getReturnValue() instanceof RingLocalClock.Marked marked && !marked.ringworld$isRing()) {
+            marked.ringworld$markRing();
         }
     }
 }

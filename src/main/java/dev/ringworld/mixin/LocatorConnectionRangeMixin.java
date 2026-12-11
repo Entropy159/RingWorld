@@ -14,14 +14,10 @@ import org.spongepowered.asm.mixin.injection.At;
  * waypoint transmit/receive range each tick with flat distance; with a lowered range that
  * drops a neighbour across the seam. Default ranges are far larger than any ring.
  */
-@Mixin(targets = {
-        "net.minecraft.world.waypoints.WaypointTransmitter$EntityAzimuthConnection",
-        "net.minecraft.world.waypoints.WaypointTransmitter$EntityChunkConnection",
-        "net.minecraft.world.waypoints.WaypointTransmitter$EntityBlockConnection"})
-abstract class LocatorConnectionRangeMixin {
-    @WrapOperation(method = "isBroken", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/waypoints/WaypointTransmitter;doesSourceIgnoreReceiver(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerPlayer;)Z"))
-    private boolean ringworld$rangeRoundTheRing(LivingEntity source, ServerPlayer receiver, Operation<Boolean> original) {
+@Mixin(targets = {"net.minecraft.world.waypoints.WaypointTransmitter$EntityAzimuthConnection", "net.minecraft.world.waypoints.WaypointTransmitter$EntityChunkConnection", "net.minecraft.world.waypoints.WaypointTransmitter$EntityBlockConnection"})
+public abstract class LocatorConnectionRangeMixin {
+    @WrapOperation(method = "isBroken", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/waypoints/WaypointTransmitter;doesSourceIgnoreReceiver(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerPlayer;)Z"))
+    private boolean rangeRoundTheRing(LivingEntity source, ServerPlayer receiver, Operation<Boolean> original) {
         boolean vanilla = original.call(source, receiver);
         RingGeometry geometry = RingLocatorBar.geometry(source.level());
         return geometry == null ? vanilla : RingLocatorBar.ignores(geometry, source, receiver, vanilla);

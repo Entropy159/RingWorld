@@ -1,6 +1,8 @@
 package dev.ringworld.world;
 
-/** Fast seed-derived macro terrain shared by chunk generation, previews, and tests. */
+/**
+ * Fast seed-derived macro terrain shared by chunk generation, previews, and tests.
+ */
 public final class RingMacroTerrain {
     private final RingGeometry geometry;
     private final long seed;
@@ -16,25 +18,23 @@ public final class RingMacroTerrain {
         return settings.layout() == RingWorldLayout.ARCHIPELAGO || settings.continuousRiver();
     }
 
-    /** -1 is deep water preference; +1 is island interior. Seam-periodic by construction. */
+    /**
+     * -1 is deep water preference; +1 is island interior. Seam-periodic by construction.
+     */
     public double landBias(double blockX, double blockZ) {
         if (settings.layout() != RingWorldLayout.ARCHIPELAGO) return 0.0;
         double x = geometry.wrapX(blockX);
-        double best = islandScore(x, blockZ, 0.0, 0.0,
-                Math.min(220.0, geometry.circumferenceBlocks() * 0.08),
-                Math.min(68.0, geometry.widthBlocks() * 0.32));
+        double best = islandScore(x, blockZ, 0.0, 0.0, Math.min(220.0, geometry.circumferenceBlocks() * 0.08), Math.min(68.0, geometry.widthBlocks() * 0.32));
         double cellSizeX = Math.max(192.0, Math.min(448.0, geometry.circumferenceBlocks() / 12.0));
         double cellSizeZ = Math.max(96.0, Math.min(192.0, geometry.widthBlocks() * 0.62));
-        int cellCountX = Math.max(1, (int)Math.round(geometry.circumferenceBlocks() / cellSizeX));
-        int baseX = Math.min(cellCountX - 1,
-                (int)(x * cellCountX / geometry.circumferenceBlocks()));
-        int baseZ = (int)Math.floor((blockZ - geometry.minWidthZ()) / cellSizeZ);
+        int cellCountX = Math.max(1, (int) Math.round(geometry.circumferenceBlocks() / cellSizeX));
+        int baseX = Math.min(cellCountX - 1, (int) (x * cellCountX / geometry.circumferenceBlocks()));
+        int baseZ = (int) Math.floor((blockZ - geometry.minWidthZ()) / cellSizeZ);
         for (int dx = -1; dx <= 1; dx++) {
             int cellX = Math.floorMod(baseX + dx, cellCountX);
             for (int dz = -1; dz <= 1; dz++) {
                 int cellZ = baseZ + dz;
-                long hash = mix(seed ^ (long)cellX * 0x9E3779B97F4A7C15L
-                        ^ (long)cellZ * 0xD1B54A32D192ED03L);
+                long hash = mix(seed ^ (long) cellX * 0x9E3779B97F4A7C15L ^ (long) cellZ * 0xD1B54A32D192ED03L);
                 double centerX = (cellX + unit(hash)) * geometry.circumferenceBlocks() / cellCountX;
                 double centerZ = geometry.minWidthZ() + (cellZ + unit(hash >>> 21)) * cellSizeZ;
                 double radiusX = 74.0 + unit(hash >>> 42) * 150.0;
@@ -57,19 +57,27 @@ public final class RingMacroTerrain {
      * (sin(2*pi*k*x/C) with integer k) on any ring size. The total offset still stays within
      * the original `room`, so the channel keeps the same clearance from the rims.
      */
-    /** Share of `room` given to the ring-scale sweep; the rest goes to the local meander. */
+    /**
+     * Share of `room` given to the ring-scale sweep; the rest goes to the local meander.
+     */
     private static final double RIVER_SWEEP_SHARE = 0.55;
-    /** Local meander wavelengths (blocks) and relative weights; each wavelength is jittered
-     *  +/-20 % per seed so different worlds don't share one rhythm. */
+    /**
+     * Local meander wavelengths (blocks) and relative weights; each wavelength is jittered
+     * +/-20 % per seed so different worlds don't share one rhythm.
+     */
     private static final double[] RIVER_MEANDER_WAVELENGTHS = {960.0, 430.0, 190.0};
     private static final double[] RIVER_MEANDER_WEIGHTS = {1.0, 0.55, 0.25};
-    /** Width variation: two waves spanning 0.60..1.08 x base. Narrowest is ~2/3 of the old
-     *  typical 0.9 x base; widest unchanged, so rim clearance is unchanged. Wavelengths halved
-     *  from 720/260 so the width changes within a player's view (owner request 2026-11-22). */
+    /**
+     * Width variation: two waves spanning 0.60..1.08 x base. Narrowest is ~2/3 of the old
+     * typical 0.9 x base; widest unchanged, so rim clearance is unchanged. Wavelengths halved
+     * from 720/260 so the width changes within a player's view (owner request 2026-11-22).
+     */
     private static final double[] RIVER_WIDTH_WAVELENGTHS = {360.0, 130.0};
     private static final double[] RIVER_WIDTH_WEIGHTS = {0.6, 0.4};
 
-    /** Resolved lazily: the generator registers the course on first use (server only). */
+    /**
+     * Resolved lazily: the generator registers the course on first use (server only).
+     */
     private volatile RingRiverCourse riverCourse;
 
     /**
@@ -86,8 +94,10 @@ public final class RingMacroTerrain {
         return course == null ? z0 : course.adjust(geometry.wrapX(blockX), z0);
     }
 
-    /** Smooth, non-repeating-looking centreline: ring-scale sweep plus a local meander. */
-    double analyticRiverCenterZ(double blockX) {
+    /**
+     * Smooth, non-repeating-looking centreline: ring-scale sweep plus a local meander.
+     */
+    public double analyticRiverCenterZ(double blockX) {
         double angle = Math.PI * 2.0 * geometry.wrapX(blockX) / geometry.circumferenceBlocks();
         double room = Math.max(4.0, geometry.widthBlocks() * 0.21);
         double value = 0.0;
@@ -99,16 +109,14 @@ public final class RingMacroTerrain {
             value += Math.sin(angle * harmonic + phase) * amplitude;
             weight += amplitude;
         }
-        double meander = periodicWaves(angle, 0x4D45414E4445524CL,
-                RIVER_MEANDER_WAVELENGTHS, RIVER_MEANDER_WEIGHTS);
+        double meander = periodicWaves(angle, 0x4D45414E4445524CL, RIVER_MEANDER_WAVELENGTHS, RIVER_MEANDER_WEIGHTS);
         return (RIVER_SWEEP_SHARE * value / weight + (1.0 - RIVER_SWEEP_SHARE) * meander) * room;
     }
 
     public double riverWidth(double blockX) {
         double angle = Math.PI * 2.0 * geometry.wrapX(blockX) / geometry.circumferenceBlocks();
         double base = Math.max(6.0, Math.min(15.0, geometry.widthBlocks() * 0.055));
-        double variation = periodicWaves(angle, 0x57494454484C4F4FL,
-                RIVER_WIDTH_WAVELENGTHS, RIVER_WIDTH_WEIGHTS);
+        double variation = periodicWaves(angle, 0x57494454484C4F4FL, RIVER_WIDTH_WAVELENGTHS, RIVER_WIDTH_WEIGHTS);
         return base * (0.84 + 0.24 * variation);
     }
 
@@ -123,7 +131,7 @@ public final class RingMacroTerrain {
         for (int i = 0; i < wavelengths.length; i++) {
             long hash = mix(seed ^ salt ^ (i + 1) * 0xD1B54A32D192ED03L);
             double wavelength = wavelengths[i] * (0.8 + 0.4 * unit(hash));
-            int harmonic = Math.max(1, (int)Math.round(circumference / wavelength));
+            int harmonic = Math.max(1, (int) Math.round(circumference / wavelength));
             double phase = unit(hash >>> 27) * Math.PI * 2.0;
             value += Math.sin(angle * harmonic + phase) * weights[i];
             weight += weights[i];
@@ -140,7 +148,9 @@ public final class RingMacroTerrain {
         return seaLevel - 7.0 + (1.0 - river) * 9.0;
     }
 
-    /** 0 outside the banks, 1 in the channel core. */
+    /**
+     * 0 outside the banks, 1 in the channel core.
+     */
     public double riverInfluence(double blockX, double blockZ) {
         // While the course is being built its height samples must see river-free terrain.
         if (!settings.continuousRiver() || RingRiverCourse.building()) return 0.0;
@@ -153,18 +163,16 @@ public final class RingMacroTerrain {
         return t * t * (3.0 - 2.0 * t);
     }
 
-    private double islandScore(double x, double z, double centerX, double centerZ,
-                               double radiusX, double radiusZ) {
+    private double islandScore(double x, double z, double centerX, double centerZ, double radiusX, double radiusZ) {
         double dx = geometry.shortestCircumferenceDelta(centerX, x) / Math.max(1.0, radiusX);
         double dz = (z - centerZ) / Math.max(1.0, radiusZ);
         double distance = Math.sqrt(dx * dx + dz * dz);
-        double edge = 0.06 * Math.sin(dx * 11.0 + dz * 7.0 + seed * 0.000001)
-                + 0.035 * Math.sin(dx * 23.0 - dz * 17.0 + seed * 0.000003);
+        double edge = 0.06 * Math.sin(dx * 11.0 + dz * 7.0 + seed * 0.000001) + 0.035 * Math.sin(dx * 23.0 - dz * 17.0 + seed * 0.000003);
         return Math.max(0.0, Math.min(1.0, 1.0 - distance + edge));
     }
 
     private static double unit(long value) {
-        return (value & 0x1F_FFFFL) / (double)0x20_0000L;
+        return (value & 0x1F_FFFFL) / (double) 0x200000L;
     }
 
     private static long mix(long value) {

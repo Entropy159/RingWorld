@@ -19,10 +19,10 @@ import org.spongepowered.asm.mixin.Mixin;
  * their tick (bed-rule wake checks, etc.) and bed use their own longitude.
  */
 @Mixin(ServerPlayer.class)
-abstract class OrbitalServerPlayerMixin {
+public abstract class OrbitalServerPlayerMixin {
     @WrapMethod(method = "doTick")
-    private void ringworld$playerContext(Operation<Void> original) {
-        ServerPlayer player = (ServerPlayer)(Object)this;
+    private void playerContext(Operation<Void> original) {
+        ServerPlayer player = (ServerPlayer) (Object) this;
         if (!RingServerOrbital.activeFor(player.level())) {
             original.call();
             return;
@@ -35,12 +35,12 @@ abstract class OrbitalServerPlayerMixin {
         }
     }
 
-    /** "You can only sleep at night" is judged by the bed's local time. */
+    /**
+     * "You can only sleep at night" is judged by the bed's local time.
+     */
     @WrapMethod(method = "startSleepInBed")
-    private Either<Player.BedSleepingProblem, Unit> ringworld$bedContext(AbstractBedBlock block, BlockState state,
-                                                                         BedRule rule, BlockPos pos,
-                                                                         Operation<Either<Player.BedSleepingProblem, Unit>> original) {
-        ServerPlayer player = (ServerPlayer)(Object)this;
+    private Either<Player.BedSleepingProblem, Unit> bedContext(AbstractBedBlock block, BlockState state, BedRule rule, BlockPos pos, Operation<Either<Player.BedSleepingProblem, Unit>> original) {
+        ServerPlayer player = (ServerPlayer) (Object) this;
         if (!RingServerOrbital.activeFor(player.level())) return original.call(block, state, rule, pos);
         Vec3 previous = RingServerOrbital.enter(Vec3.atCenterOf(pos));
         try {

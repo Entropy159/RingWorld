@@ -14,24 +14,21 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Keeps moving entities indexed in canonical sections during seam motion. */
+/**
+ * Keeps moving entities indexed in canonical sections during seam motion.
+ */
 @Mixin(targets = "net.minecraft.world.level.entity.PersistentEntitySectionManager$Callback")
-abstract class ServerEntityManagerListenerMixin {
-    @Shadow @Final private EntityAccess entity;
+public abstract class ServerEntityManagerListenerMixin {
+    @Shadow
+    @Final
+    private EntityAccess entity;
 
-    @Redirect(
-            method = "onMove",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/SectionPos;asLong(Lnet/minecraft/core/BlockPos;)J"))
-    private long ringworld$canonicalMovingSection(BlockPos pos) {
-        if (!(entity instanceof Entity minecraftEntity)
-                || !(minecraftEntity.level() instanceof ServerLevel world)
-                || world.dimension() != Level.OVERWORLD) {
+    @Redirect(method = "onMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/SectionPos;asLong(Lnet/minecraft/core/BlockPos;)J"))
+    private long canonicalMovingSection(BlockPos pos) {
+        if (!(entity instanceof Entity minecraftEntity) || !(minecraftEntity.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) {
             return SectionPos.asLong(pos);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(world);
-        return SectionPos.asLong(
-                Math.floorDiv(geometry.wrapBlockX(pos.getX()), 16),
-                SectionPos.blockToSectionCoord(pos.getY()),
-                SectionPos.blockToSectionCoord(pos.getZ()));
+        return SectionPos.asLong(Math.floorDiv(geometry.wrapBlockX(pos.getX()), 16), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
     }
 }

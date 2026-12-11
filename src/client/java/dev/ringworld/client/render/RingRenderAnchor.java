@@ -1,6 +1,7 @@
 package dev.ringworld.client.render;
 
 import dev.ringworld.api.RingAxis;
+import dev.ringworld.client.RingDistortionTuning;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingObjectTransform;
 import net.minecraft.world.entity.Entity;
@@ -14,10 +15,10 @@ import org.jetbrains.annotations.Nullable;
  * unwarped offset from the anchor, rotated by the anchor's tangent frame.
  */
 public final class RingRenderAnchor {
-    /** Offsets larger than this are treated as stale or unrelated and ignored. */
+    /**
+     * Offsets larger than this are treated as stale or unrelated and ignored.
+     */
     public static final double MAX_ANCHOR_OFFSET = 512.0;
-
-    private RingRenderAnchor() { }
 
     /**
      * Render anchor of {@code entity}: the first registered anchor
@@ -34,20 +35,25 @@ public final class RingRenderAnchor {
         return root == entity ? null : root;
     }
 
-    /** Implemented on {@code EntityRenderState} by a mixin. */
+    /**
+     * Implemented on {@code EntityRenderState} by a mixin.
+     */
     public interface Holder {
         void ringworld$setRenderAnchor(@Nullable Vec3 interpolatedAnchorPosition);
 
-        @Nullable
-        Vec3 ringworld$renderAnchor();
+        @Nullable Vec3 ringworld$renderAnchor();
 
-        /** True for the camera's own anchor and everything anchored to it. */
+        /**
+         * True for the camera's own anchor and everything anchored to it.
+         */
         void ringworld$setCameraGroup(boolean cameraGroup);
 
         boolean ringworld$cameraGroup();
     }
 
-    /** Height above the world top over which the camera's group goes from warped to rigid. */
+    /**
+     * Height above the world top over which the camera's group goes from warped to rigid.
+     */
     public static final double RIGID_BLEND_BLOCKS = 64.0;
 
     private static Entity cachedCamera;
@@ -97,22 +103,21 @@ public final class RingRenderAnchor {
      * seam the short way.
      */
     @Nullable
-    public static Vec3 entityOffset(RingGeometry geometry, Vec3 camera, Vec3 anchorPosition,
-                                    double entityRelativeX, double entityRelativeY, double entityRelativeZ) {
+    public static Vec3 entityOffset(RingGeometry geometry, Vec3 camera, Vec3 anchorPosition, double entityRelativeX, double entityRelativeY, double entityRelativeZ) {
         double dx = entityRelativeX - (anchorPosition.x - camera.x);
         double dy = entityRelativeY - (anchorPosition.y - camera.y);
         double dz = entityRelativeZ - (anchorPosition.z - camera.z);
         double circumference = geometry.circumferenceBlocks();
         dx -= circumference * Math.rint(dx / circumference);
-        if (!Double.isFinite(dx) || !Double.isFinite(dy) || !Double.isFinite(dz)
-                || Math.abs(dx) > MAX_ANCHOR_OFFSET || Math.abs(dy) > MAX_ANCHOR_OFFSET
-                || Math.abs(dz) > MAX_ANCHOR_OFFSET) return null;
+        if (!Double.isFinite(dx) || !Double.isFinite(dy) || !Double.isFinite(dz) || Math.abs(dx) > MAX_ANCHOR_OFFSET || Math.abs(dy) > MAX_ANCHOR_OFFSET || Math.abs(dz) > MAX_ANCHOR_OFFSET)
+            return null;
         return new Vec3(dx, dy, dz);
     }
 
-    /** Warp of the anchor itself, using the same projection as unanchored entities. */
+    /**
+     * Warp of the anchor itself, using the same projection as unanchored entities.
+     */
     public static RingObjectTransform anchorTransform(RingGeometry geometry, Vec3 camera, Vec3 anchorPosition) {
-        return dev.ringworld.client.RingDistortionTuning.object(geometry, camera,
-                anchorPosition.x - camera.x, anchorPosition.y - camera.y, anchorPosition.z - camera.z);
+        return RingDistortionTuning.object(geometry, camera, anchorPosition.x - camera.x, anchorPosition.y - camera.y, anchorPosition.z - camera.z);
     }
 }

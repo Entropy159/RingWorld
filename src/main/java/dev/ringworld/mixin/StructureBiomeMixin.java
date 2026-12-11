@@ -12,19 +12,24 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** StructureCheck is constructed before RingWorld configures the density router. */
+/**
+ * StructureCheck is constructed before RingWorld configures the density router.
+ */
 @Mixin(StructureCheck.class)
-abstract class StructureBiomeMixin {
-    @Shadow @Final private ChunkGenerator chunkGenerator;
-    @Shadow @Final private RandomState randomState;
-    @Shadow @Final private Climate.Sampler climateSampler;
+public abstract class StructureBiomeMixin {
+    @Shadow
+    @Final
+    private ChunkGenerator chunkGenerator;
+    @Shadow
+    @Final
+    private RandomState randomState;
+    @Shadow
+    @Final
+    private Climate.Sampler climateSampler;
 
-    @Redirect(method = "canCreateStructure", require = 1,
-            at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
-                    target = "Lnet/minecraft/world/level/levelgen/structure/StructureCheck;climateSampler:Lnet/minecraft/world/level/biome/Climate$Sampler;"))
-    private Climate.Sampler ringworld$periodicStructureCheckSampler(StructureCheck check) {
-        if (chunkGenerator instanceof RingWorldGeneratorAccess access
-                && access.ringworld$getGeometry() != null) {
+    @Redirect(method = "canCreateStructure", require = 1, at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/world/level/levelgen/structure/StructureCheck;climateSampler:Lnet/minecraft/world/level/biome/Climate$Sampler;"))
+    private Climate.Sampler periodicStructureCheckSampler(StructureCheck check) {
+        if (chunkGenerator instanceof RingWorldGeneratorAccess access && access.ringworld$getGeometry() != null) {
             return access.ringworld$getPeriodicClimateSampler(randomState);
         }
         return climateSampler;

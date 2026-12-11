@@ -1,18 +1,20 @@
 package dev.ringworld.client.compat;
 
+import net.minecraft.resources.Identifier;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
-import net.minecraft.resources.Identifier;
 
-/** Format adapter only: all projection, water and handoff math stays in shared GLSL. */
+/**
+ * Format adapter only: all projection, water and handoff math stays in shared GLSL.
+ */
 public final class SodiumTerrainShaders {
     // Hook the decoded position, preserving camera offsets and other provider-owned arithmetic.
     private static final Pattern DECODED_POSITION = Pattern.compile("(?m)^\\h*vec3\\h+position\\h*=\\s*[^;{}#]+;");
-    private SodiumTerrainShaders() { }
 
     // Minecraft 26.2 supplies a live reader. Leave its ownership, contents and position
     // alone for all shaders outside the adapter, including other mods' resources.
@@ -47,7 +49,8 @@ public final class SodiumTerrainShaders {
                 + (vertex ? include("projection") : include("handoff"))
                 + (explicit ? "layout(location = 4) " : "") + direction + " vec4 ringworldDistances;\n";
         header += (explicit ? "layout(location = 5) " : "") + direction + " vec2 ringWaterUv;\n";
-        if (!vertex) header += "#ifndef OIT_ALPHA_ONLY\nuniform sampler2D u_LightTex;\n#define RING_WATER_LIGHTMAP u_LightTex\n#endif\n" + include("material");
+        if (!vertex)
+            header += "#ifndef OIT_ALPHA_ONLY\nuniform sampler2D u_LightTex;\n#define RING_WATER_LIGHTMAP u_LightTex\n#endif\n" + include("material");
         if (vertex) {
             header += engine
                     ? (explicit ? "#include" : "#moj_import") + " <minecraft:globals.glsl>\n"

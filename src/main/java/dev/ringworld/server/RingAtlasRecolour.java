@@ -18,8 +18,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
-/** Optional maintenance pass. Only the owner tick applies colours or advances the cursor. */
-final class RingAtlasRecolour {
+/**
+ * Optional maintenance pass. Only the owner tick applies colours or advances the cursor.
+ */
+public final class RingAtlasRecolour {
     private final RingGeometry geometry;
     private final LevelHeightAccessor height;
     private final PalettedContainerFactory palettes;
@@ -29,35 +31,34 @@ final class RingAtlasRecolour {
     private ChunkPos pendingPos;
     private boolean loadedSinceRead;
 
-    RingAtlasRecolour(ServerLevel world, RingGeometry geometry) {
+    public RingAtlasRecolour(ServerLevel world, RingGeometry geometry) {
         this.geometry = geometry;
         this.total = Math.multiplyExact(geometry.circumferenceChunks(), geometry.widthChunks());
         this.height = LevelHeightAccessor.create(world.getMinY(), world.getHeight());
         this.palettes = world.palettedContainerFactory();
     }
 
-    boolean complete() { return scanned == total; }
-
-    String status() {
-        return "recolour " + (complete() ? "complete" : "running") + ", " + scanned + "/" + total
-                + " chunks checked, " + changed + " changed, " + skipped + " skipped, " + errors + " failed";
+    public boolean complete() {
+        return scanned == total;
     }
 
-    void onLoad(ChunkPos pos) {
+    public String status() {
+        return "recolour " + (complete() ? "complete" : "running") + ", " + scanned + "/" + total + " chunks checked, " + changed + " changed, " + skipped + " skipped, " + errors + " failed";
+    }
+
+    public void onLoad(ChunkPos pos) {
         if (pos.equals(pendingPos)) loadedSinceRead = true;
     }
 
-    void tick(ServerLevel world, Predicate<ChunkAccess> apply) {
+    public void tick(ServerLevel world, Predicate<ChunkAccess> apply) {
         if (complete() || (pending != null && !pending.isDone())) return;
-        ChunkPos pos = new ChunkPos(scanned % geometry.circumferenceChunks(),
-                geometry.minChunkZ() + scanned / geometry.circumferenceChunks());
+        ChunkPos pos = new ChunkPos(scanned % geometry.circumferenceChunks(), geometry.minChunkZ() + scanned / geometry.circumferenceChunks());
         try {
             ChunkAccess chunk = world.getChunkSource().getChunkNow(pos.x(), pos.z());
             if (chunk == null && pending == null) {
                 pendingPos = pos;
                 loadedSinceRead = false;
-                pending = world.getChunkSource().chunkMap.read(pos).thenApplyAsync(
-                        tag -> tag.map(nbt -> decode(pos, nbt)).orElse(null));
+                pending = world.getChunkSource().chunkMap.read(pos).thenApplyAsync(tag -> tag.map(nbt -> decode(pos, nbt)).orElse(null));
                 return;
             }
             // A live chunk wins. Never replay an older disk snapshot over a visit or edit.
@@ -73,12 +74,12 @@ final class RingAtlasRecolour {
         if (complete()) RingWorldMod.LOGGER.info("RingWorld Atlas {}", status());
     }
 
-    /** Detached sections only. No chunk tickets, level registration, POI, block entities or lighting. */
+    /**
+     * Detached sections only. No chunk tickets, level registration, POI, block entities or lighting.
+     */
     private ProtoChunk decode(ChunkPos pos, CompoundTag nbt) {
-        if (nbt.getIntOr("DataVersion", -1) != SharedConstants.getCurrentVersion().dataVersion().version()
-                || nbt.getIntOr("xPos", Integer.MIN_VALUE) != pos.x()
-                || nbt.getIntOr("zPos", Integer.MIN_VALUE) != pos.z()
-                || SerializableChunkData.getChunkStatusFromTag(nbt) != ChunkStatus.FULL) return null;
+        if (nbt.getIntOr("DataVersion", -1) != SharedConstants.getCurrentVersion().dataVersion().version() || nbt.getIntOr("xPos", Integer.MIN_VALUE) != pos.x() || nbt.getIntOr("zPos", Integer.MIN_VALUE) != pos.z() || SerializableChunkData.getChunkStatusFromTag(nbt) != ChunkStatus.FULL)
+            return null;
         var data = SerializableChunkData.parse(height, palettes, nbt);
         if (data == null) return null;
         var heights = data.heightmaps().get(Heightmap.Types.WORLD_SURFACE);

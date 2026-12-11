@@ -1,25 +1,30 @@
 package dev.ringworld.client;
 
-//? if iris {
-/*import dev.ringworld.client.compat.IrisAtlasTarget;
-*///?}
+import net.minecraft.client.Minecraft;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import net.minecraft.client.Minecraft;
 
-/** Local opt-out. Foreign renderer classes are touched only after its shader hook has run. */
+//? if iris {
+/*import dev.ringworld.client.compat.IrisAtlasTarget;
+ *///?}
+
+/**
+ * Local opt-out. Foreign renderer classes are touched only after its shader hook has run.
+ */
 public final class RingShaderSupport {
     private static volatile boolean detected;
     private static Boolean enabled;
-
-    private RingShaderSupport() {}
 
     private static Path disabledFile() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/ringworld-shaders.disabled");
     }
 
-    public static void rendererDetected() { detected = true; }
+    public static void rendererDetected() {
+        detected = true;
+    }
+
     public static boolean enabled() {
         if (enabled == null) enabled = !Files.exists(disabledFile());
         return enabled;
@@ -54,7 +59,7 @@ public final class RingShaderSupport {
     static String activePackName() {
         //? if iris {
         /*return detected ? IrisAtlasTarget.activePackName() : null;
-        *///?} else {
+         *///?} else {
         return null;
         //?}
     }
@@ -62,7 +67,7 @@ public final class RingShaderSupport {
     public static boolean useDeferredAtlas() {
         //? if iris {
         /*return detected && enabled() && IrisAtlasTarget.canDefer();
-        *///?} else {
+         *///?} else {
         return false;
         //?}
     }
@@ -70,7 +75,7 @@ public final class RingShaderSupport {
     public static long bindAtlas(int mainColor) {
         //? if iris {
         /*return detected && enabled() ? IrisAtlasTarget.bind(mainColor) : 0;
-        *///?} else {
+         *///?} else {
         return 0;
         //?}
     }
@@ -78,6 +83,6 @@ public final class RingShaderSupport {
     public static void restoreAtlas(long original) {
         //? if iris {
         /*if (original != 0) IrisAtlasTarget.restore(original);
-        *///?}
+         *///?}
     }
 }

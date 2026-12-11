@@ -8,16 +8,14 @@ package dev.ringworld.server;
  * infrastructure delay into a false topology failure, so callers first
  * observe a bounded run of normally paced server ticks.</p>
  */
-final class RingMultiplayerReadinessGate {
-    static final int REQUIRED_CONSECUTIVE_ON_TIME_TICKS = 100;
-    static final int MAXIMUM_OBSERVED_TICKS = 1_200;
-    static final long MAXIMUM_TICK_INTERVAL_NANOS = 100_000_000L;
-    static final long MAXIMUM_WAIT_NANOS = 60_000_000_000L;
+public final class RingMultiplayerReadinessGate {
+    public static final int REQUIRED_CONSECUTIVE_ON_TIME_TICKS = 100;
+    public static final int MAXIMUM_OBSERVED_TICKS = 1200;
+    public static final long MAXIMUM_TICK_INTERVAL_NANOS = 100000000L;
+    public static final long MAXIMUM_WAIT_NANOS = 60000000000L;
 
-    enum Result {
-        WARMING,
-        READY,
-        TIMED_OUT
+    public enum Result {
+        WARMING, READY, TIMED_OUT
     }
 
     private long startedNanos = Long.MIN_VALUE;
@@ -26,7 +24,7 @@ final class RingMultiplayerReadinessGate {
     private int consecutiveOnTimeTicks;
     private long longestTickIntervalNanos;
 
-    Result observe(long nowNanos) {
+    public Result observe(long nowNanos) {
         if (startedNanos == Long.MIN_VALUE) {
             startedNanos = nowNanos;
             previousTickNanos = nowNanos;
@@ -48,22 +46,21 @@ final class RingMultiplayerReadinessGate {
             consecutiveOnTimeTicks = 0;
         }
 
-        if (observedTicks >= MAXIMUM_OBSERVED_TICKS
-                || nowNanos - startedNanos >= MAXIMUM_WAIT_NANOS) {
+        if (observedTicks >= MAXIMUM_OBSERVED_TICKS || nowNanos - startedNanos >= MAXIMUM_WAIT_NANOS) {
             return Result.TIMED_OUT;
         }
         return Result.WARMING;
     }
 
-    int observedTicks() {
+    public int observedTicks() {
         return observedTicks;
     }
 
-    int consecutiveOnTimeTicks() {
+    public int consecutiveOnTimeTicks() {
         return consecutiveOnTimeTicks;
     }
 
-    long longestTickIntervalNanos() {
+    public long longestTickIntervalNanos() {
         return longestTickIntervalNanos;
     }
 }

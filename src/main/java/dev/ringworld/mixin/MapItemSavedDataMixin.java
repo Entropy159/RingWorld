@@ -1,88 +1,95 @@
 package dev.ringworld.mixin;
 
 import dev.ringworld.server.RingWorldServer;
+import dev.ringworld.world.RingBlockCoordinates;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingMapCompassSupport;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.saveddata.maps.MapBanner;
-import net.minecraft.world.level.saveddata.maps.MapFrame;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraft.world.level.saveddata.maps.MapDecorationType;
+import net.minecraft.world.level.saveddata.maps.*;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
-import org.spongepowered.asm.mixin.gen.Invoker;
 
 import java.util.Map;
 
-/** Calculates player, banner, and frame map-decoration X from a nearest image. */
+/**
+ * Calculates player, banner, and frame map-decoration X from a nearest image.
+ */
 @Mixin(MapItemSavedData.class)
-abstract class MapItemSavedDataMixin {
-    @Shadow public int centerX;
-    @Shadow public ResourceKey<Level> dimension;
-    @Shadow public byte scale;
-    @Shadow private Map<String, MapBanner> bannerMarkers;
-    @Shadow private Map<String, MapFrame> frameMarkers;
-    @Unique private RingGeometry ringworld$decorationGeometry;
-    @Unique private double ringworld$decorationCanonicalX;
-    @Unique private boolean ringworld$storedDecorationImagesAligned;
+public abstract class MapItemSavedDataMixin {
+    @Final
+    @Shadow
+    public int centerX;
+    @Final
+    @Shadow
+    public ResourceKey<Level> dimension;
+    @Final
+    @Shadow
+    public byte scale;
+    @Final
+    @Shadow
+    private Map<String, MapBanner> bannerMarkers;
+    @Final
+    @Shadow
+    private Map<String, MapFrame> frameMarkers;
+    @Unique
+    private RingGeometry decorationGeometry;
+    @Unique
+    private double decorationCanonicalX;
+    @Unique
+    private boolean storedDecorationImagesAligned;
 
     @Invoker("addDecoration")
-    protected abstract void ringworld$addDecoration(
-            Holder<MapDecorationType> type, LevelAccessor level, String key,
-            double xPos, double zPos, double yRot, Component name);
+    protected abstract void invokeAddDecoration(Holder<MapDecorationType> type, LevelAccessor level, String key, double xPos, double zPos, double yRot, Component name);
 
-    /** Captures the unrounded source X before vanilla reduces it to a float delta. */
+    /**
+     * Captures the unrounded source X before vanilla reduces it to a float delta.
+     */
     @Inject(method = "addDecoration", at = @At("HEAD"))
-    private void ringworld$captureDecorationContext(
-            Holder<MapDecorationType> type, LevelAccessor level, String key,
-            double xPos, double zPos, double yRot, Component name, CallbackInfo ci) {
-        ringworld$decorationGeometry = level instanceof ServerLevel world
-                && world.dimension() == Level.OVERWORLD && dimension == Level.OVERWORLD
-                ? RingWorldServer.geometryFor(world) : null;
-        ringworld$decorationCanonicalX = xPos;
+    private void captureDecorationContext(Holder<MapDecorationType> type, LevelAccessor level, String key, double xPos, double zPos, double yRot, Component name, CallbackInfo ci) {
+        decorationGeometry = level instanceof ServerLevel world && world.dimension() == Level.OVERWORLD && dimension == Level.OVERWORLD ? RingWorldServer.geometryFor(world) : null;
+        decorationCanonicalX = xPos;
     }
 
-    @ModifyArgs(method = "addDecoration", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;calculateDecorationLocationAndType(Lnet/minecraft/core/Holder;Lnet/minecraft/world/level/LevelAccessor;DFF)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData$MapDecorationLocation;"))
-    private void ringworld$nearestDecorationImage(Args args) {
-        RingGeometry geometry = ringworld$decorationGeometry;
+    @ModifyArgs(method = "addDecoration", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;calculateDecorationLocationAndType(Lnet/minecraft/core/Holder;Lnet/minecraft/world/level/LevelAccessor;DFF)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData$MapDecorationLocation;"))
+    private void nearestDecorationImage(Args args) {
+        RingGeometry geometry = decorationGeometry;
         if (geometry == null) return;
         int scaling = 1 << scale;
-        args.set(3, RingMapCompassSupport.nearestMapDecorationDeltaX(
-                geometry, centerX, scaling, ringworld$decorationCanonicalX));
+        args.set(3, RingMapCompassSupport.nearestMapDecorationDeltaX(geometry, centerX, scaling, decorationCanonicalX));
     }
 
     @Inject(method = "addDecoration", at = @At("RETURN"))
-    private void ringworld$clearDecorationContext(
-            Holder<MapDecorationType> type, LevelAccessor level, String key,
-            double xPos, double zPos, double yRot, Component name, CallbackInfo ci) {
-        ringworld$decorationGeometry = null;
+    private void clearDecorationContext(Holder<MapDecorationType> type, LevelAccessor level, String key, double xPos, double zPos, double yRot, Component name, CallbackInfo ci) {
+        decorationGeometry = null;
     }
 
-    /** Applies the nearest-image rule before vanilla's banner in-map gate. */
-    @Redirect(method = "toggleBanner", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/core/BlockPos;getX()I"))
-    private int ringworld$nearestBannerGateX(
-            net.minecraft.core.BlockPos pos, LevelAccessor level,
-            net.minecraft.core.BlockPos requestedPos) {
-        if (!(level instanceof ServerLevel world)
-                || world.dimension() != Level.OVERWORLD || dimension != Level.OVERWORLD) {
+    /**
+     * Applies the nearest-image rule before vanilla's banner in-map gate.
+     */
+    @Redirect(method = "toggleBanner", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;getX()I"))
+    private int nearestBannerGateX(BlockPos pos, LevelAccessor level, BlockPos requestedPos) {
+        if (!(level instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD || dimension != Level.OVERWORLD) {
             return pos.getX();
         }
-        return RingMapCompassSupport.nearestMapBannerBlockX(
-                RingWorldServer.geometryFor(world), pos.getX(), centerX);
+        return RingBlockCoordinates.nearestImageBlockX(pos.getX(), centerX, RingWorldServer.geometryFor(world));
     }
 
     /**
@@ -91,24 +98,16 @@ abstract class MapItemSavedDataMixin {
      * so old saved decorations receive the same nearest-image calculation.
      */
     @Inject(method = "tickCarriedBy", at = @At("TAIL"))
-    private void ringworld$alignStoredDecorationImages(
-            net.minecraft.world.entity.player.Player player,
-            net.minecraft.world.item.ItemStack map,
-            net.minecraft.world.entity.decoration.ItemFrame frame,
-            CallbackInfo ci) {
-        if (ringworld$storedDecorationImagesAligned
-                || !(player.level() instanceof ServerLevel world)
-                || world.dimension() != Level.OVERWORLD || dimension != Level.OVERWORLD) return;
+    private void alignStoredDecorationImages(Player player, ItemStack map, ItemFrame frame, CallbackInfo ci) {
+        if (storedDecorationImagesAligned || !(player.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD || dimension != Level.OVERWORLD)
+            return;
 
         for (MapBanner banner : bannerMarkers.values()) {
-            ringworld$addDecoration(banner.getDecoration(), world, banner.getId(),
-                    banner.pos().getX(), banner.pos().getZ(), 180.0, banner.name().orElse(null));
+            invokeAddDecoration(banner.getDecoration(), world, banner.getId(), banner.pos().getX(), banner.pos().getZ(), 180.0, banner.name().orElse(null));
         }
         for (MapFrame storedFrame : frameMarkers.values()) {
-            ringworld$addDecoration(net.minecraft.world.level.saveddata.maps.MapDecorationTypes.FRAME, world,
-                    "frame-" + storedFrame.entityId(), storedFrame.pos().getX(), storedFrame.pos().getZ(),
-                    storedFrame.rotation(), null);
+            invokeAddDecoration(MapDecorationTypes.FRAME, world, "frame-" + storedFrame.entityId(), storedFrame.pos().getX(), storedFrame.pos().getZ(), storedFrame.rotation(), null);
         }
-        ringworld$storedDecorationImagesAligned = true;
+        storedDecorationImagesAligned = true;
     }
 }

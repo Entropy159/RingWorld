@@ -33,9 +33,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * Any other entity returns after a passenger-list check.</p>
  */
 @Mixin(Entity.class)
-abstract class PlayerRingMotionMixin {
-    @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
-    private Vec3 ringworld$scaleFreePlayerMove(Vec3 delta, @Local(argsOnly = true) MoverType moverType) {
+public abstract class PlayerRingMotionMixin {
+    @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true, name = "delta")
+    private Vec3 ringworld$scaleFreePlayerMove(Vec3 delta, @Local(argsOnly = true, name = "moverType") MoverType moverType) {
         if (moverType != MoverType.SELF) return delta;
         if ((Object) this instanceof Player player) return RingPlayerMotion.scaleSelfMove(player, delta);
         return RingVehicleMotion.scaleSelfMove((Entity) (Object) this, delta);

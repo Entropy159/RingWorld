@@ -92,6 +92,9 @@ dependencies {
     if (sc.constants["iris"] == true) {
         fletchingTable.modrinth("iris")?.let { implementation(it) }
     }
+    if (sc.constants["c2me"] == true) {
+        fletchingTable.modrinth("c2me-fabric")?.let { implementation(it) }
+    }
 }
 
 java {

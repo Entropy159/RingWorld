@@ -13,9 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * the server clock reports local time. The clock's own tick/save/sync read the raw field.
  */
 @Mixin(ServerClockManager.ServerClockInstance.class)
-abstract class OrbitalServerClockMixin {
+public abstract class OrbitalServerClockMixin {
     @Inject(method = "totalTicks", at = @At("RETURN"), cancellable = true)
-    private void ringworld$localTime(CallbackInfoReturnable<Long> cir) {
+    private void localTime(CallbackInfoReturnable<Long> cir) {
         long offset = RingServerOrbital.clockOffset();
         if (offset < 0) return;
         long local = cir.getReturnValueJ() - offset;

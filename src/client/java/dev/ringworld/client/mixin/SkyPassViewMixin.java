@@ -9,11 +9,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(LevelRenderer.class)
-abstract class SkyPassViewMixin {
+public abstract class SkyPassViewMixin {
     // NeoForge can retain a delegating overload. Exactly one overload schedules the actual sky draw.
-    @ModifyArg(method = "addSkyPass*", allow = 1, at = @At(value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/framegraph/FramePass;executes(Ljava/lang/Runnable;)V"), index = 0)
-    private Runnable ringworld$bindSkyView(Runnable draw, @Local SkyRenderState state) {
-        return RingSkyView.bind(((RingSkyView.Holder)state).ringworld$view(), draw);
+    @ModifyArg(method = "addSkyPass*", allow = 1, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/framegraph/FramePass;executes(Ljava/lang/Runnable;)V"), index = 0)
+    private Runnable ringworld$bindSkyView(Runnable draw, @Local(name = "state") SkyRenderState state) {
+        return RingSkyView.bind(((RingSkyView.Holder) state).ringworld$view(), draw);
     }
 }

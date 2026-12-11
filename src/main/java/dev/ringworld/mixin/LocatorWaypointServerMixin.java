@@ -16,18 +16,16 @@ import org.spongepowered.asm.mixin.injection.At;
  * the ring.
  */
 @Mixin(LivingEntity.class)
-abstract class LocatorWaypointServerMixin {
-    @WrapOperation(method = "makeWaypointConnectionWith", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/waypoints/WaypointTransmitter;isReallyFar(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerPlayer;)Z"))
-    private boolean ringworld$reallyFarRoundTheRing(LivingEntity source, ServerPlayer receiver, Operation<Boolean> original) {
+public abstract class LocatorWaypointServerMixin {
+    @WrapOperation(method = "makeWaypointConnectionWith", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/waypoints/WaypointTransmitter;isReallyFar(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerPlayer;)Z"))
+    private boolean reallyFarRoundTheRing(LivingEntity source, ServerPlayer receiver, Operation<Boolean> original) {
         RingGeometry geometry = RingLocatorBar.geometry(source.level());
         if (geometry == null) return original.call(source, receiver);
         return RingLocatorBar.isReallyFar(geometry, source, receiver);
     }
 
-    @WrapOperation(method = "makeWaypointConnectionWith", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/waypoints/WaypointTransmitter;doesSourceIgnoreReceiver(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerPlayer;)Z"))
-    private boolean ringworld$rangeRoundTheRing(LivingEntity source, ServerPlayer receiver, Operation<Boolean> original) {
+    @WrapOperation(method = "makeWaypointConnectionWith", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/waypoints/WaypointTransmitter;doesSourceIgnoreReceiver(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerPlayer;)Z"))
+    private boolean rangeRoundTheRing(LivingEntity source, ServerPlayer receiver, Operation<Boolean> original) {
         boolean vanilla = original.call(source, receiver);
         RingGeometry geometry = RingLocatorBar.geometry(source.level());
         return geometry == null ? vanilla : RingLocatorBar.ignores(geometry, source, receiver, vanilla);

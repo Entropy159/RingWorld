@@ -13,10 +13,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(LayerLightSectionStorage.class)
-abstract class LayerLightSectionStorageMixin {
+public abstract class LayerLightSectionStorageMixin {
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/lighting/DataLayerStorageMap;copy()Lnet/minecraft/world/level/lighting/DataLayerStorageMap;"))
-    private DataLayerStorageMap<?> ringworld$initializeTable(DataLayerStorageMap<?> map,
-            LightLayer layer, LightChunkGetter chunks, DataLayerStorageMap<?> initial) {
+    private DataLayerStorageMap<?> ringworld$initializeTable(DataLayerStorageMap<?> map, LightLayer layer, LightChunkGetter chunks, DataLayerStorageMap<?> initial) {
         if (chunks.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             // Opt in before the first snapshot is published or any lighting tasks can run.
             ((RingLightSectionStorage) map).ringworld$table(new RingLightSectionTable<>());

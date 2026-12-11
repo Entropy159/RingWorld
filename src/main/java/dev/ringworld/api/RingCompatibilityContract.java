@@ -6,52 +6,25 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Versioned, loader-neutral inventory of high-confidence unsupported combinations. */
+/**
+ * Versioned, loader-neutral inventory of high-confidence unsupported combinations.
+ */
 public final class RingCompatibilityContract {
-    public static final int VERSION = 1;
-
-    private static final List<Conflict> KNOWN_CONFLICTS = List.of(
-            new Conflict("iris", "Iris", Area.SHADERS,
-                    "some packs obscure the distant ring during post-processing. Check /ringworld shadersupport and compare the same view with the pack turned off"),
-            new Conflict("vulkanmod", "VulkanMod", Area.RENDERER,
-                    "replaces the OpenGL renderer and RingWorld shader contract"),
-            new Conflict("canvas", "Canvas Renderer", Area.RENDERER,
-                    "replaces Fabric's vanilla-compatible renderer path"),
-            new Conflict("bobby", "Bobby", Area.CHUNK_CHART,
-                    "retains client chunks outside RingWorld's transient presentation chart"),
-            new Conflict("imm_ptl_core", "Immersive Portals", Area.TOPOLOGY,
-                    "rewrites world views and entity/chunk relationships RingWorld makes periodic"),
-            new Conflict("gravity_changer", "Gravity Changer", Area.GRAVITY,
-                    "changes vanilla -Y gameplay gravity required by RingWorld's intrinsic coordinates"),
-            new Conflict("optifabric", "OptiFabric", Area.RENDERER,
-                    "replaces terrain and shader internals used by curved rendering"),
-            new Conflict("nvidium", "Nvidium", Area.RENDERER,
-                    "replaces Sodium's chunk renderer with another unsupported terrain pipeline"));
-
-    private RingCompatibilityContract() { }
+    private static final List<Conflict> KNOWN_CONFLICTS = List.of(new Conflict("iris", "Iris", Area.SHADERS, "some packs obscure the distant ring during post-processing. Check /ringworld shadersupport and compare the same view with the pack turned off"), new Conflict("vulkanmod", "VulkanMod", Area.RENDERER, "replaces the OpenGL renderer and RingWorld shader contract"), new Conflict("canvas", "Canvas Renderer", Area.RENDERER, "replaces Fabric's vanilla-compatible renderer path"), new Conflict("bobby", "Bobby", Area.CHUNK_CHART, "retains client chunks outside RingWorld's transient presentation chart"), new Conflict("imm_ptl_core", "Immersive Portals", Area.TOPOLOGY, "rewrites world views and entity/chunk relationships RingWorld makes periodic"), new Conflict("gravity_changer", "Gravity Changer", Area.GRAVITY, "changes vanilla -Y gameplay gravity required by RingWorld's intrinsic coordinates"), new Conflict("optifabric", "OptiFabric", Area.RENDERER, "replaces terrain and shader internals used by curved rendering"), new Conflict("nvidium", "Nvidium", Area.RENDERER, "replaces Sodium's chunk renderer with another unsupported terrain pipeline"));
 
     public static List<Conflict> knownConflicts() {
         return KNOWN_CONFLICTS;
     }
 
     public static List<Conflict> findLoadedConflicts(Collection<String> loadedModIds) {
-        Set<String> normalized = loadedModIds.stream()
-                .map(id -> id.toLowerCase(Locale.ROOT))
-                .collect(Collectors.toUnmodifiableSet());
-        return KNOWN_CONFLICTS.stream()
-                .filter(conflict -> normalized.contains(conflict.modId()))
-                .toList();
+        Set<String> normalized = loadedModIds.stream().map(id -> id.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
+        return KNOWN_CONFLICTS.stream().filter(conflict -> normalized.contains(conflict.modId())).toList();
     }
 
     public enum Area {
-        RENDERER,
-        SHADERS,
-        DISTANT_TERRAIN,
-        CHUNK_CHART,
-        TOPOLOGY,
-        GRAVITY,
-        CHUNK_PIPELINE
+        RENDERER, SHADERS, DISTANT_TERRAIN, CHUNK_CHART, TOPOLOGY, GRAVITY, CHUNK_PIPELINE
     }
 
-    public record Conflict(String modId, String displayName, Area area, String reason) { }
+    public record Conflict(String modId, String displayName, Area area, String reason) {
+    }
 }

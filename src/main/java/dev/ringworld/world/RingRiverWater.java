@@ -5,6 +5,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -36,15 +37,13 @@ import java.util.function.Consumer;
  * ({@code markPosForPostprocessing} on 26.1, {@code markPosForPostProcessing} on 26.3).
  */
 public final class RingRiverWater {
-    /** Water allowed below the carved bed, into carver openings. */
+    /**
+     * Water allowed below the carved bed, into carver openings.
+     */
     private static final int MAX_PLUG = 2;
-    private static final int[][] NEIGHBOURS = {
-            {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
+    private static final int[][] NEIGHBOURS = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
 
-    private RingRiverWater() { }
-
-    public static void fill(ChunkAccess chunk, RingMacroTerrain macro, int seaLevel,
-                            Consumer<BlockPos> markForPostProcessing) {
+    public static void fill(ChunkAccess chunk, RingMacroTerrain macro, int seaLevel, Consumer<BlockPos> markForPostProcessing) {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
         BlockState water = Blocks.WATER.defaultBlockState();
@@ -58,7 +57,7 @@ public final class RingRiverWater {
                 int x = minX + lx, z = minZ + lz;
                 double river = macro.riverInfluence(x, z);
                 if (river <= 0.0) continue;
-                int floor = (int)Math.ceil(RingMacroTerrain.riverChannelFloor(river, seaLevel));
+                int floor = (int) Math.ceil(RingMacroTerrain.riverChannelFloor(river, seaLevel));
                 int top = Math.max(chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, lx, lz) - 1, seaLevel - 1);
                 // Carved channel: top-down so heightmap updates only ever step downward.
                 for (int y = top; y >= floor; y--) {

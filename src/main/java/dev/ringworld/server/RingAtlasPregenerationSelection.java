@@ -13,41 +13,52 @@ import java.util.Optional;
  * selection until the service confirms a full chunk was captured, preventing
  * a failed future from silently skipping canonical terrain.</p>
  */
-final class RingAtlasPregenerationSelection {
+public final class RingAtlasPregenerationSelection {
     private final RingAtlasPregenerationCursor cursor;
     private RingAtlasPregenerationCursor.Chunk selected;
     private long retryAfterTick;
     private int retryAttempt;
 
-    RingAtlasPregenerationSelection(RingGeometry geometry, RingTerrainAtlas atlas) {
+    public RingAtlasPregenerationSelection(RingGeometry geometry, RingTerrainAtlas atlas) {
         this(new RingAtlasPregenerationCursor(geometry, atlas));
     }
 
-    RingAtlasPregenerationSelection(RingAtlasPregenerationCursor cursor) {
+    public RingAtlasPregenerationSelection(RingAtlasPregenerationCursor cursor) {
         this.cursor = java.util.Objects.requireNonNull(cursor);
     }
 
-    long totalChunks() { return cursor.totalChunks(); }
-    RingAtlasPregenerationCursor.Chunk selected() { return selected; }
-    boolean accepts(int chunkX, int chunkZ) {
+    public long totalChunks() {
+        return cursor.totalChunks();
+    }
+
+    public RingAtlasPregenerationCursor.Chunk selected() {
+        return selected;
+    }
+
+    public boolean accepts(int chunkX, int chunkZ) {
         return selected != null && selected.chunkX() == chunkX && selected.chunkZ() == chunkZ;
     }
-    boolean mayRetryAt(long tick) { return tick >= retryAfterTick; }
 
-    Optional<RingAtlasPregenerationCursor.Chunk> select() {
+    public boolean mayRetryAt(long tick) {
+        return tick >= retryAfterTick;
+    }
+
+    public Optional<RingAtlasPregenerationCursor.Chunk> select() {
         if (selected == null) selected = cursor.nextChunk().orElse(null);
         return Optional.ofNullable(selected);
     }
 
-    void captured() {
+    public void captured() {
         if (selected == null) throw new IllegalStateException("no selected chunk was captured");
         selected = null;
         retryAttempt = 0;
         retryAfterTick = 0L;
     }
 
-    /** @return false after the bounded retry policy is exhausted. */
-    boolean failed(long tick, int maxRetries) {
+    /**
+     * @return false after the bounded retry policy is exhausted.
+     */
+    public boolean failed(long tick, int maxRetries) {
         if (selected == null) throw new IllegalStateException("no selected chunk failed");
         retryAttempt++;
         if (retryAttempt > maxRetries) return false;
@@ -55,5 +66,7 @@ final class RingAtlasPregenerationSelection {
         return true;
     }
 
-    int retryAttempt() { return retryAttempt; }
+    public int retryAttempt() {
+        return retryAttempt;
+    }
 }

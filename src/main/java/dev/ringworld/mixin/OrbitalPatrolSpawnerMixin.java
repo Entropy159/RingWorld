@@ -19,18 +19,15 @@ import org.spongepowered.asm.mixin.injection.At;
  * needing day at the player and night 24-48 blocks away: practically never.)
  */
 @Mixin(PatrolSpawner.class)
-abstract class OrbitalPatrolSpawnerMixin {
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerLevel;isBrightOutside()Z"))
-    private boolean ringworld$brightForSomeone(ServerLevel level, Operation<Boolean> original) {
+public abstract class OrbitalPatrolSpawnerMixin {
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;isBrightOutside()Z"))
+    private boolean brightForSomeone(ServerLevel level, Operation<Boolean> original) {
         if (!RingServerOrbital.activeFor(level)) return original.call(level);
         return RingServerOrbital.brightForAnyPlayer(level);
     }
 
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/attribute/EnvironmentAttributeSystem;getValue(Lnet/minecraft/world/attribute/EnvironmentAttribute;Lnet/minecraft/core/BlockPos;)Ljava/lang/Object;"))
-    private Object ringworld$localDayAtSpawn(EnvironmentAttributeSystem system, EnvironmentAttribute<?> attribute,
-                                               BlockPos pos, Operation<Object> original, ServerLevel level) {
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/attribute/EnvironmentAttributeSystem;getValue(Lnet/minecraft/world/attribute/EnvironmentAttribute;Lnet/minecraft/core/BlockPos;)Ljava/lang/Object;"))
+    private Object localDayAtSpawn(EnvironmentAttributeSystem system, EnvironmentAttribute<?> attribute, BlockPos pos, Operation<Object> original, ServerLevel level) {
         Object value = original.call(system, attribute, pos);
         if (!RingServerOrbital.activeFor(level) || !(value instanceof Boolean allowed)) return value;
         return allowed && RingServerOrbital.brightAt(level, pos.getX() + 0.5);

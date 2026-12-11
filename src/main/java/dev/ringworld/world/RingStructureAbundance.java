@@ -15,46 +15,47 @@ import com.mojang.serialization.Codec;
  * fingerprint (and therefore their cached Atlas).
  */
 public enum RingStructureAbundance {
-    VANILLA(0, "Vanilla", 0.0, 0L),
-    ONE_AND_HALF(1, "1.5x", 0.5, 0x2F8A_51C7L),
-    DOUBLE(2, "2x", 1.0, 0x6D31_904BL);
+    VANILLA("Vanilla", 0.0, 0L), ONE_AND_HALF("1.5x", 0.5, 0x2F8A_51C7L), DOUBLE("2x", 1.0, 0x6D31904BL);
 
-    public static final Codec<RingStructureAbundance> CODEC = Codec.INT.xmap(
-            RingStructureAbundance::fromId, RingStructureAbundance::id);
+    public static final Codec<RingStructureAbundance> CODEC = Codec.STRING.xmap(RingStructureAbundance::valueOf, RingStructureAbundance::name);
 
-    private final int id;
     private final String label;
     private final double extraFraction;
     private final long fingerprintSalt;
 
-    RingStructureAbundance(int id, String label, double extraFraction, long fingerprintSalt) {
-        this.id = id;
+    RingStructureAbundance(String label, double extraFraction, long fingerprintSalt) {
         this.label = label;
         this.extraFraction = extraFraction;
         this.fingerprintSalt = fingerprintSalt;
     }
 
-    public int id() { return id; }
-    public String label() { return label; }
-    /** Extra structures as a fraction of vanilla's count: 0.5 for 1.5x, 1.0 for 2x. */
-    public double extraFraction() { return extraFraction; }
-    long fingerprintSalt() { return fingerprintSalt; }
+    public String label() {
+        return label;
+    }
+
+    /**
+     * Extra structures as a fraction of vanilla's count: 0.5 for 1.5x, 1.0 for 2x.
+     */
+    public double extraFraction() {
+        return extraFraction;
+    }
+
+    long fingerprintSalt() {
+        return fingerprintSalt;
+    }
 
     public RingStructureAbundance next() {
         RingStructureAbundance[] values = values();
         return values[(ordinal() + 1) % values.length];
     }
 
-    public static RingStructureAbundance fromId(int id) {
-        for (RingStructureAbundance value : values()) if (value.id == id) return value;
-        throw new IllegalArgumentException("unknown RingWorld structure abundance " + id);
-    }
-
-    /** Config-file value: a level name (VANILLA, ONE_AND_HALF, DOUBLE) or a legacy boolean. */
+    /**
+     * Config-file value: a level name (VANILLA, ONE_AND_HALF, DOUBLE) or a legacy boolean.
+     */
     public static RingStructureAbundance parse(String value) {
         String trimmed = value.trim();
         if (trimmed.equalsIgnoreCase("true")) return DOUBLE;
         if (trimmed.equalsIgnoreCase("false")) return VANILLA;
-        return valueOf(trimmed.toUpperCase(java.util.Locale.ROOT));
+        return valueOf(trimmed.toUpperCase());
     }
 }

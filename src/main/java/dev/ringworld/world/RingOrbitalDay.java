@@ -24,31 +24,37 @@ package dev.ringworld.world;
  * is 90 - tilt.
  */
 public final class RingOrbitalDay {
-    public static final double TILT_DEGREES = 15.0;
+    public static final double TILT_DEGREES = 15;
     public static final double TILT_RADIANS = Math.toRadians(TILT_DEGREES);
-    public static final long DAY_TICKS = 24_000L;
+    public static final long DAY_TICKS = 24000L;
 
-    private RingOrbitalDay() { }
-
-    /** Ticks to subtract from the world clock at this longitude, in [0, DAY_TICKS). */
+    /**
+     * Ticks to subtract from the world clock at this longitude, in [0, DAY_TICKS).
+     */
     public static long longitudeOffsetTicks(RingGeometry geometry, double blockX) {
         long offset = Math.round(geometry.wrapX(blockX) / geometry.circumferenceBlocks() * DAY_TICKS);
         return Math.floorMod(offset, DAY_TICKS);
     }
 
-    /** Local clock at this longitude; never negative, so day counts stay sane in a new world. */
+    /**
+     * Local clock at this longitude; never negative, so day counts stay sane in a new world.
+     */
     public static long localTicks(RingGeometry geometry, long worldTicks, double blockX) {
         long local = worldTicks - longitudeOffsetTicks(geometry, blockX);
         return local >= 0 ? local : local + DAY_TICKS;
     }
 
-    /** Sine of the star's elevation at this longitude for the given world time (ticks may be fractional). */
+    /**
+     * Sine of the star's elevation at this longitude for the given world time (ticks may be fractional).
+     */
     public static double sunElevationSine(RingGeometry geometry, double worldTicks, double blockX) {
-        double local = worldTicks - (double)longitudeOffsetTicks(geometry, blockX);
+        double local = worldTicks - (double) longitudeOffsetTicks(geometry, blockX);
         return Math.cos(TILT_RADIANS) * Math.cos(2.0 * Math.PI * (local - 6000.0) / DAY_TICKS);
     }
 
-    /** Width of the daylight ramp in {@link #altitudeDaylight}, as a share of the ring's diameter. */
+    /**
+     * Width of the daylight ramp in {@link #altitudeDaylight}, as a share of the ring's diameter.
+     */
     private static final double DAYLIGHT_RAMP = 0.25;
 
     /**
@@ -67,15 +73,14 @@ public final class RingOrbitalDay {
      * the same chord would have, minus what this longitude's surface has now, so it is
      * exactly 0 on the surface. Rim walls are ignored.
      *
-     * @param radius         ring radius R
-     * @param axisDistance   distance of the point from the ring axis (clamped to [0, R])
-     * @param edgeDistance   distance along Z from the point to the band's +Z edge (clamped to >= 0)
-     * @param localTicks     local time at the point's longitude (may be fractional)
+     * @param radius       ring radius R
+     * @param axisDistance distance of the point from the ring axis (clamped to [0, R])
+     * @param edgeDistance distance along Z from the point to the band's +Z edge (clamped to >= 0)
+     * @param localTicks   local time at the point's longitude (may be fractional)
      */
-    public static double altitudeDaylight(double radius, double axisDistance, double edgeDistance,
-                                          double localTicks) {
-        if (!(radius > 0.0) || !Double.isFinite(axisDistance) || !Double.isFinite(edgeDistance)
-                || !Double.isFinite(localTicks)) return 0.0;
+    public static double altitudeDaylight(double radius, double axisDistance, double edgeDistance, double localTicks) {
+        if (!(radius > 0.0) || !Double.isFinite(axisDistance) || !Double.isFinite(edgeDistance) || !Double.isFinite(localTicks))
+            return 0.0;
         double r = Math.max(0.0, Math.min(radius, axisDistance));
         double angle = 2.0 * Math.PI * (localTicks - 6000.0) / DAY_TICKS;
         double cos = Math.cos(angle), sin = Math.sin(angle);

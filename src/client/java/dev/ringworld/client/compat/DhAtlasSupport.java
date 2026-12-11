@@ -3,23 +3,23 @@ package dev.ringworld.client.compat;
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.world.RingTerrainAtlas;
 
-/** Keeps optional DH API types out of the native renderer and dedicated server. */
+/**
+ * Keeps optional DH API types out of the native renderer and dedicated server.
+ */
 public final class DhAtlasSupport {
     private static boolean enabled;
-
-    private DhAtlasSupport() {}
 
     public static void initialize(boolean dhLoaded) {
         //? if dh {
         /*enabled = dhLoaded && DhTerrainSource.register();
-        *///?}
+         *///?}
     }
 
     public static RingTerrainAtlas select() {
         var atlas = ClientRingState.terrainAtlas();
         //? if dh {
         /*return enabled ? DhTerrainSource.select(atlas) : atlas;
-        *///?} else {
+         *///?} else {
         return atlas;
         //?}
     }
@@ -28,7 +28,7 @@ public final class DhAtlasSupport {
         var atlas = ClientRingState.terrainAtlas();
         //? if dh {
         /*return enabled ? DhTerrainSource.displayedSource(atlas) : atlas;
-        *///?} else {
+         *///?} else {
         return atlas;
         //?}
     }
@@ -37,7 +37,7 @@ public final class DhAtlasSupport {
         int revision = ClientRingState.terrainAtlasRevision();
         //? if dh {
         /*return enabled ? DhTerrainSource.revision(revision) : revision;
-        *///?} else {
+         *///?} else {
         return revision;
         //?}
     }
@@ -45,6 +45,6 @@ public final class DhAtlasSupport {
     public static void clear() {
         //? if dh {
         /*if (enabled) DhTerrainSource.clear();
-        *///?}
+         *///?}
     }
 }

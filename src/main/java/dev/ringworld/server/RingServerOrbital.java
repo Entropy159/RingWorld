@@ -4,13 +4,14 @@ import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingOrbitalDay;
 import dev.ringworld.world.RingSkyProfile;
 import dev.ringworld.world.RingSkySettings;
-import java.util.Arrays;
-import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Server half of the orbital day cycle (experiment branch, 2026-11-22; 26.3).
@@ -33,9 +34,12 @@ import net.minecraft.world.phys.Vec3;
  * Not covered (still global): moon phase and anything keyed to the day count.
  */
 public final class RingServerOrbital {
-    /** Implemented by the attribute value sampler mixin. */
+    /**
+     * Implemented by the attribute value sampler mixin.
+     */
     public interface LocalSampler {
         boolean ringworld$hasTimeLayer();
+
         Object ringworld$computeLocal(Vec3 position, Object interpolator, long offsetTicks);
     }
 
@@ -47,15 +51,17 @@ public final class RingServerOrbital {
     private static int[] darkenCache = new int[0];
     private static long darkenCacheTick = Long.MIN_VALUE;
 
-    private RingServerOrbital() { }
-
-    /** Called every Overworld tick; picks up /ringworld daycycle changes within a tick. */
+    /**
+     * Called every Overworld tick; picks up /ringworld daycycle changes within a tick.
+     */
     public static void refresh(ServerLevel overworld) {
         RingGeometry ring = RingWorldServer.geometryFor(overworld);
-        boolean on = ring != null
-                && RingSkySettings.get(overworld).profile().dayCycle() == RingSkyProfile.DayCycle.ORBITAL;
+        boolean on = ring != null && RingSkySettings.get(overworld).profile().dayCycle() == RingSkyProfile.DayCycle.ORBITAL;
         if (!on) {
-            if (active == overworld) { active = null; geometry = null; }
+            if (active == overworld) {
+                active = null;
+                geometry = null;
+            }
             return;
         }
         if (active != overworld || !ring.equals(geometry)) {
@@ -67,7 +73,10 @@ public final class RingServerOrbital {
     }
 
     public static void forget(ServerLevel world) {
-        if (active == world) { active = null; geometry = null; }
+        if (active == world) {
+            active = null;
+            geometry = null;
+        }
     }
 
     public static boolean activeFor(Level level) {
@@ -109,7 +118,9 @@ public final class RingServerOrbital {
         CLOCK_OFFSET.get()[0] = previous;
     }
 
-    /** Ticks the server clock should subtract right now on this thread, or -1. */
+    /**
+     * Ticks the server clock should subtract right now on this thread, or -1.
+     */
     public static long clockOffset() {
         return CLOCK_OFFSET.get()[0];
     }
@@ -126,7 +137,9 @@ public final class RingServerOrbital {
 
     // ---- local sky darkness ----
 
-    /** Vanilla's {@code 15 - sky_light_level}, at the local time of this longitude. */
+    /**
+     * Vanilla's {@code 15 - sky_light_level}, at the local time of this longitude.
+     */
     public static int skyDarkenAt(Level level, double blockX) {
         RingGeometry ring = geometry;
         if (ring == null || level != active || !level.getServer().isSameThread()) return level.getSkyDarken();
@@ -136,23 +149,27 @@ public final class RingServerOrbital {
             Arrays.fill(cache, -1);
             darkenCacheTick = tick;
         }
-        int bucket = Math.min(cache.length - 1, (int)(ring.wrapX(blockX) / BUCKET_BLOCKS));
+        int bucket = Math.min(cache.length - 1, (int) (ring.wrapX(blockX) / BUCKET_BLOCKS));
         int value = cache[bucket];
         if (value < 0) {
             Vec3 sample = new Vec3(bucket * BUCKET_BLOCKS + BUCKET_BLOCKS / 2.0, level.getSeaLevel(), 0.0);
             float skyLight = level.environmentAttributes().getValue(EnvironmentAttributes.SKY_LIGHT_LEVEL, sample);
-            value = Math.max(0, (int)(15.0F - skyLight));
+            value = Math.max(0, (int) (15.0F - skyLight));
             cache[bucket] = value;
         }
         return value;
     }
 
-    /** Vanilla's {@code isBrightOutside} rule (darkness below 4) at this longitude. */
+    /**
+     * Vanilla's {@code isBrightOutside} rule (darkness below 4) at this longitude.
+     */
     public static boolean brightAt(Level level, double blockX) {
         return !level.dimensionType().hasFixedTime() && skyDarkenAt(level, blockX) < 4;
     }
 
-    /** True only if no (non-spectator) player is in local night: the orbital "sky is bright". */
+    /**
+     * True only if no (non-spectator) player is in local night: the orbital "sky is bright".
+     */
     public static boolean brightForAllPlayers(ServerLevel level) {
         for (ServerPlayer player : level.players()) {
             if (!player.isSpectator() && !brightAt(level, player.getX())) return false;
@@ -160,7 +177,9 @@ public final class RingServerOrbital {
         return true;
     }
 
-    /** True if at least one (non-spectator) player is in local daylight. */
+    /**
+     * True if at least one (non-spectator) player is in local daylight.
+     */
     public static boolean brightForAnyPlayer(ServerLevel level) {
         for (ServerPlayer player : level.players()) {
             if (!player.isSpectator() && brightAt(level, player.getX())) return true;
@@ -168,13 +187,17 @@ public final class RingServerOrbital {
         return false;
     }
 
-    /** Players who count for sleep: asleep already, or in local night where they stand. */
+    /**
+     * Players who count for sleep: asleep already, or in local night where they stand.
+     */
     public static List<ServerPlayer> sleepCandidates(ServerLevel level, List<ServerPlayer> players) {
         if (!activeFor(level)) return players;
         return players.stream().filter(player -> player.isSleeping() || !brightAt(level, player.getX())).toList();
     }
 
-    /** Ticks to add to the world clock so every sleeper reaches local dawn (local time 0). */
+    /**
+     * Ticks to add to the world clock so every sleeper reaches local dawn (local time 0).
+     */
     public static int ticksUntilSleepersWake(ServerLevel level, long worldTicks) {
         long longest = 0L;
         for (ServerPlayer player : level.players()) {
@@ -182,6 +205,6 @@ public final class RingServerOrbital {
             long local = localTicks(worldTicks, player.getX());
             longest = Math.max(longest, Math.floorMod(-local, RingOrbitalDay.DAY_TICKS));
         }
-        return (int)longest;
+        return (int) longest;
     }
 }

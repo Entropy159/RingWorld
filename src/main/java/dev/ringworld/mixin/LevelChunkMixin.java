@@ -14,6 +14,7 @@ import net.minecraft.world.level.chunk.LevelChunk.EntityCreationType;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -27,13 +28,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * chunk through X=-1 or X=C, but those aliases must never become map keys.
  */
 @Mixin(LevelChunk.class)
-abstract class LevelChunkMixin {
-    @Shadow @Final private Level level;
+public abstract class LevelChunkMixin {
+    @Shadow
+    @Final
+    private Level level;
 
-    @ModifyVariable(
-            method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Lnet/minecraft/world/level/block/state/BlockState;",
-            at = @At("HEAD"), argsOnly = true)
-    private BlockPos ringworld$canonicalBlockStatePosition(BlockPos position) {
+    @ModifyVariable(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Lnet/minecraft/world/level/block/state/BlockState;", at = @At("HEAD"), argsOnly = true, name = "pos")
+    private BlockPos canonicalBlockStatePosition(BlockPos position) {
         return canonical(position);
     }
 
@@ -41,11 +42,8 @@ abstract class LevelChunkMixin {
      * Preserve a pre-existing alias entry for explicit recovery rather than
      * hiding or overwriting it. Clean worlds never take this branch.
      */
-    @Inject(
-            method = "getBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk/LevelChunk$EntityCreationType;)Lnet/minecraft/world/level/block/entity/BlockEntity;",
-            at = @At("HEAD"), cancellable = true)
-    private void ringworld$readQuarantinedAlias(BlockPos position, EntityCreationType creationType,
-                                                 CallbackInfoReturnable<BlockEntity> cir) {
+    @Inject(method = "getBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk/LevelChunk$EntityCreationType;)Lnet/minecraft/world/level/block/entity/BlockEntity;", at = @At("HEAD"), cancellable = true)
+    private void readQuarantinedAlias(BlockPos position, EntityCreationType creationType, CallbackInfoReturnable<BlockEntity> cir) {
         BlockPos canonical = canonical(position);
         if (!canonical.equals(position)) {
             BlockEntity exact = ((LevelChunk) (Object) this).getBlockEntities().get(position);
@@ -53,50 +51,38 @@ abstract class LevelChunkMixin {
         }
     }
 
-    @ModifyVariable(
-            method = "getBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk/LevelChunk$EntityCreationType;)Lnet/minecraft/world/level/block/entity/BlockEntity;",
-            at = @At("HEAD"), argsOnly = true)
-    private BlockPos ringworld$canonicalBlockEntityReadPosition(BlockPos position) {
+    @ModifyVariable(method = "getBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk/LevelChunk$EntityCreationType;)Lnet/minecraft/world/level/block/entity/BlockEntity;", at = @At("HEAD"), argsOnly = true, name = "pos")
+    private BlockPos canonicalBlockEntityReadPosition(BlockPos position) {
         BlockPos canonical = canonical(position);
-        if (!canonical.equals(position)
-                && ((LevelChunk) (Object) this).getBlockEntityNbt(position) != null) {
+        if (!canonical.equals(position) && ((LevelChunk) (Object) this).getBlockEntityNbt(position) != null) {
             return position;
         }
         return canonical;
     }
 
-    @Redirect(
-            method = "runPostLoad",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;run(Lnet/minecraft/world/level/chunk/LevelChunk;)V"))
-    private void ringworld$preserveSavedAliasesDuringPostLoad(
-            LevelChunk.PostLoadProcessor processor, LevelChunk chunk) {
+    @Redirect(method = "runPostLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;run(Lnet/minecraft/world/level/chunk/LevelChunk;)V"))
+    private void preserveSavedAliasesDuringPostLoad(LevelChunk.PostLoadProcessor processor, LevelChunk chunk) {
         if (level instanceof ServerLevel serverLevel && serverLevel.dimension() == Level.OVERWORLD) {
             RingGeometry geometry = RingWorldServer.geometryFor(serverLevel);
-            RingBlockEntityLoadContext.withGeometry(
-                    geometry, () -> processor.run(chunk));
+            RingBlockEntityLoadContext.withGeometry(geometry, () -> processor.run(chunk));
             RingBlockEntityOwnership.reconcileLoadedAliases(chunk, geometry);
         } else {
             processor.run(chunk);
         }
     }
 
-    @ModifyVariable(
-            method = "getBlockEntityNbtForSaving",
-            at = @At("HEAD"), argsOnly = true)
-    private BlockPos ringworld$canonicalBlockEntitySavePosition(BlockPos position) {
+    @ModifyVariable(method = "getBlockEntityNbtForSaving", at = @At("HEAD"), argsOnly = true, name = "blockPos")
+    private BlockPos canonicalBlockEntitySavePosition(BlockPos position) {
         return exactAliasOrCanonical(position);
     }
 
-    @ModifyVariable(
-            method = "removeBlockEntity",
-            at = @At("HEAD"), argsOnly = true)
-    private BlockPos ringworld$canonicalBlockEntityRemovalPosition(BlockPos position) {
+    @ModifyVariable(method = "removeBlockEntity", at = @At("HEAD"), argsOnly = true, name = "pos")
+    private BlockPos canonicalBlockEntityRemovalPosition(BlockPos position) {
         return exactAliasOrCanonical(position);
     }
 
     @Inject(method = "setBlockEntity", at = @At("HEAD"))
-    private void ringworld$canonicalBlockEntityRegistration(BlockEntity blockEntity, CallbackInfo ci) {
+    private void canonicalBlockEntityRegistration(BlockEntity blockEntity, CallbackInfo ci) {
         BlockPos position = blockEntity.getBlockPos();
         BlockPos canonical = canonical(position);
         if (canonical.equals(position)) return;
@@ -105,39 +91,28 @@ abstract class LevelChunkMixin {
         boolean canonicalPending = ((LevelChunk) (Object) this).getBlockEntityNbt(canonical) != null;
         if (RingBlockEntityLoadContext.isActive()) return;
         if (canonicalOwner == null && !canonicalPending) {
-            ((BlockEntityPositionAccessor) blockEntity).ringworld$setWorldPosition(canonical);
+            ((BlockEntityPositionAccessor) blockEntity).setWorldPosition(canonical);
             return;
         }
 
         if (canonicalOwner == blockEntity) return;
 
-        RingWorldMod.LOGGER.warn(
-                "Preserving conflicting alias block entity {} at {} because canonical {} already owns "
-                        + "or has pending saved data for {}; "
-                        + "back up the world and recover both inventories manually",
-                blockEntity.getType(), position, canonical,
-                canonicalOwner == null ? "another block entity" : canonicalOwner.getType());
+        RingWorldMod.LOGGER.warn("Preserving conflicting alias block entity {} at {} because canonical {} already owns " + "or has pending saved data for {}; " + "back up the world and recover both inventories manually", blockEntity.getType(), position, canonical, canonicalOwner == null ? "another block entity" : canonicalOwner.getType());
     }
 
+    @Unique
     private BlockPos exactAliasOrCanonical(BlockPos position) {
         BlockPos canonical = canonical(position);
         LevelChunk chunk = (LevelChunk) (Object) this;
-        return RingBlockEntityOwnership.saveOrRemovalPosition(
-                position,
-                canonical,
-                chunk.getBlockEntities().containsKey(position),
-                chunk.getBlockEntityNbt(position) != null);
+        return RingBlockEntityOwnership.saveOrRemovalPosition(position, canonical, chunk.getBlockEntities().containsKey(position), chunk.getBlockEntityNbt(position) != null);
     }
 
+    @Unique
     private BlockPos canonical(BlockPos position) {
-        if (!(level instanceof ServerLevel serverLevel)
-                || serverLevel.dimension() != Level.OVERWORLD) {
+        if (!(level instanceof ServerLevel serverLevel) || serverLevel.dimension() != Level.OVERWORLD) {
             return position;
         }
         RingGeometry geometry = RingWorldServer.geometryFor(serverLevel);
-        int canonicalX = geometry.wrapBlockX(position.getX());
-        return canonicalX == position.getX()
-                ? position
-                : new BlockPos(canonicalX, position.getY(), position.getZ());
+        return geometry.wrapBlockPos(position);
     }
 }

@@ -2,7 +2,9 @@ package dev.ringworld.client.render;
 
 import java.nio.ByteBuffer;
 
-/** Last successful contents of one render-thread-owned uniform buffer. */
+/**
+ * Last successful contents of one render-thread-owned uniform buffer.
+ */
 public final class RingUniformCache {
     private final ByteBuffer previous;
 

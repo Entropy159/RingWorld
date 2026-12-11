@@ -10,16 +10,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Adds the map entry only after the RingWorld geometry acknowledgement is live. */
+/**
+ * Adds the map entry only after the RingWorld geometry acknowledgement is live.
+ */
 @Mixin(PauseScreen.class)
-abstract class PauseScreenMixin extends Screen {
-    protected PauseScreenMixin(Component title) { super(title); }
+public abstract class PauseScreenMixin extends Screen {
+    protected PauseScreenMixin(Component title) {
+        super(title);
+    }
 
     @Inject(method = "init", at = @At("TAIL"))
-    private void ringworld$addMapButton(CallbackInfo callback) {
+    private void addMapButton(CallbackInfo callback) {
         if (!RingWorldMapScreen.canOpen()) return;
-        addRenderableWidget(Button.builder(Component.literal("RingWorld Map"),
-                        button -> dev.ringworld.client.RingMinecraftClientAccess.setScreen(minecraft, new RingWorldMapScreen((Screen)(Object)this)))
+        addRenderableWidget(Button.builder(Component.literal("RingWorld Map"), button -> minecraft.gui.setScreen(new RingWorldMapScreen((Screen) this)))
                 // Keep this independent of vanilla's vertically packed menu.
                 // At GUI scale 4, adding another full-width row to that stack
                 // overlaps Save and Quit on a 1080p window.

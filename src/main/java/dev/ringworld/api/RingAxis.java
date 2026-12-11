@@ -50,7 +50,9 @@ import java.util.function.Predicate;
  * riding a vehicle).</p>
  */
 public final class RingAxis {
-    /** Upper bound of {@link #motionScale}; caps the factor inside a cylinder of radius R / K_MAX. */
+    /**
+     * Upper bound of {@link #motionScale}; caps the factor inside a cylinder of radius R / K_MAX.
+     */
     public static final double K_MAX = 8.0;
     /**
      * {@link #flip} puts an entity at least this far below the axis on the far
@@ -64,13 +66,14 @@ public final class RingAxis {
     private static final AtomicBoolean EXEMPTION_FAILURE_LOGGED = new AtomicBoolean();
     private static final AtomicBoolean ANCHOR_FAILURE_LOGGED = new AtomicBoolean();
     private static final AtomicBoolean LOOKUP_FAILURE_LOGGED = new AtomicBoolean();
-    @Nullable private static volatile Function<Level, RingGeometry> clientGeometry;
-
-    private RingAxis() { }
+    @Nullable
+    private static volatile Function<Level, RingGeometry> clientGeometry;
 
     // ---------------------------------------------------------------- geometry
 
-    /** Intrinsic Y of the ring axis for {@code level}, or {@code NaN} when it is not a ring. */
+    /**
+     * Intrinsic Y of the ring axis for {@code level}, or {@code NaN} when it is not a ring.
+     */
     public static double axisY(Level level) {
         RingGeometry geometry = geometry(level);
         return geometry == null ? Double.NaN : geometry.physicalCenterY();
@@ -87,7 +90,9 @@ public final class RingAxis {
         return motionScale(geometry.radius(), geometry.physicalCenterY(), y);
     }
 
-    /** Pure form of {@link #motionScale(Level, double)}. */
+    /**
+     * Pure form of {@link #motionScale(Level, double)}.
+     */
     public static double motionScale(double radius, double axisY, double y) {
         if (!Double.isFinite(radius) || !Double.isFinite(axisY) || !Double.isFinite(y)) return 1.0;
         double distance = axisY - y;
@@ -98,20 +103,18 @@ public final class RingAxis {
 
     // -------------------------------------------------------------------- flip
 
-    /** Result of {@link #flipped}: the pose on the far side of the axis. */
-    public record FlipPose(double x, double y, double z,
-                           double vx, double vy, double vz,
-                           float yaw, float pitch) { }
+    /**
+     * Result of {@link #flipped}: the pose on the far side of the axis.
+     */
+    public record FlipPose(double x, double y, double z, double vx, double vy, double vz, float yaw, float pitch) {
+    }
 
     /**
      * Pure flip transform: the 180° turn about the ring axis with the body put
      * upright on the far side. {@code x' = wrap(x + C/2)} into {@code [0, C)},
      * {@code y' = 2·axisY - y}, {@code z' = z}; vx and vy negated; yaw and pitch negated.
      */
-    public static FlipPose flipped(int circumferenceBlocks, double axisY,
-                                   double x, double y, double z,
-                                   double vx, double vy, double vz,
-                                   float yaw, float pitch) {
+    public static FlipPose flipped(int circumferenceBlocks, double axisY, double x, double y, double z, double vx, double vy, double vz, float yaw, float pitch) {
         if (circumferenceBlocks <= 0) throw new IllegalArgumentException("circumference must be positive");
         double wrapped = (x + circumferenceBlocks / 2.0) % circumferenceBlocks;
         if (wrapped < 0.0) wrapped += circumferenceBlocks;
@@ -157,19 +160,14 @@ public final class RingAxis {
         if (!(entity.level() instanceof ServerLevel level)) return false;
         RingGeometry geometry = geometry(level);
         if (geometry == null) return false;
-        FlipPose pose = flipped(geometry.circumferenceBlocks(), geometry.physicalCenterY(),
-                entity.getX(), entity.getY(), entity.getZ(),
-                velocity.x, velocity.y, velocity.z,
-                entity.getYRot(), entity.getXRot());
-        Vec3 position = new Vec3(pose.x(),
-                Math.min(pose.y(), geometry.physicalCenterY() - FLIP_LANDING_GAP), pose.z());
+        FlipPose pose = flipped(geometry.circumferenceBlocks(), geometry.physicalCenterY(), entity.getX(), entity.getY(), entity.getZ(), velocity.x, velocity.y, velocity.z, entity.getYRot(), entity.getXRot());
+        Vec3 position = new Vec3(pose.x(), Math.min(pose.y(), geometry.physicalCenterY() - FLIP_LANDING_GAP), pose.z());
         Vec3 turnedVelocity = new Vec3(pose.vx(), pose.vy(), pose.vz());
         if (entity instanceof ServerPlayer player) {
             // Same-level teleport: no vehicle (asPassenger is false, and callers
             // flip only riderless players), the fall-flying flag is untouched, and
             // the client applies the packet without interpolation.
-            player.teleport(new TeleportTransition(level, position, turnedVelocity,
-                    pose.yaw(), pose.pitch(), Set.of(), TeleportTransition.DO_NOTHING));
+            player.teleport(new TeleportTransition(level, position, turnedVelocity, pose.yaw(), pose.pitch(), Set.of(), TeleportTransition.DO_NOTHING));
             return true;
         }
         if (entity.isVehicle()) {
@@ -200,8 +198,7 @@ public final class RingAxis {
      * to the flip of its own look, players through a rotation packet (a passenger
      * client ignores the rotation of a position packet).
      */
-    private static void flipVehicle(Entity vehicle, ServerLevel level, Vec3 position,
-                                    Vec3 turnedVelocity, FlipPose pose) {
+    private static void flipVehicle(Entity vehicle, ServerLevel level, Vec3 position, Vec3 turnedVelocity, FlipPose pose) {
         List<Entity> riders = new ArrayList<>();
         vehicle.getIndirectPassengers().forEach(riders::add);
         float[][] views = new float[riders.size()][];
@@ -211,8 +208,7 @@ public final class RingAxis {
         }
         // The far side may not be loaded yet; hold it until the riders' clients arrive.
         vehicle.placePortalTicket(BlockPos.containing(position));
-        vehicle.teleport(new TeleportTransition(level, position, turnedVelocity,
-                pose.yaw(), pose.pitch(), Set.of(), TeleportTransition.DO_NOTHING));
+        vehicle.teleport(new TeleportTransition(level, position, turnedVelocity, pose.yaw(), pose.pitch(), Set.of(), TeleportTransition.DO_NOTHING));
         for (int i = 0; i < riders.size(); i++) {
             Entity rider = riders.get(i);
             if (rider.isRemoved() || rider.getRootVehicle() != vehicle) continue;
@@ -242,7 +238,9 @@ public final class RingAxis {
         MOTION_EXEMPTIONS.add(exemption);
     }
 
-    /** True when any registered exemption claims {@code entity}. A failing callback counts as "no". */
+    /**
+     * True when any registered exemption claims {@code entity}. A failing callback counts as "no".
+     */
     public static boolean isMotionExempt(Entity entity) {
         if (entity == null) return false;
         for (Predicate<Entity> exemption : MOTION_EXEMPTIONS) {
@@ -265,7 +263,9 @@ public final class RingAxis {
         RENDER_ANCHORS.add(anchor);
     }
 
-    /** First non-null, non-self anchor from the registered callbacks, or {@code null}. */
+    /**
+     * First non-null, non-self anchor from the registered callbacks, or {@code null}.
+     */
     @Nullable
     public static Entity renderAnchor(Entity entity) {
         if (entity == null) return null;
@@ -282,7 +282,9 @@ public final class RingAxis {
 
     // ---------------------------------------------------------------- internal
 
-    /** Installed by RingWorld's client bootstrap; maps client levels to their geometry. */
+    /**
+     * Installed by RingWorld's client bootstrap; maps client levels to their geometry.
+     */
     @ApiStatus.Internal
     public static void installClientGeometry(Function<Level, RingGeometry> lookup) {
         clientGeometry = lookup;
@@ -293,8 +295,7 @@ public final class RingAxis {
         if (level == null) return null;
         try {
             if (level instanceof ServerLevel serverLevel) {
-                return RingWorldServer.isOverworld(serverLevel)
-                        ? RingWorldServer.geometryFor(serverLevel) : null;
+                return RingWorldServer.isRingWorld(serverLevel) ? RingWorldServer.geometryFor(serverLevel) : null;
             }
             Function<Level, RingGeometry> lookup = clientGeometry;
             return lookup == null ? null : lookup.apply(level);

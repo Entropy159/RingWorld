@@ -2,24 +2,17 @@ package dev.ringworld.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.Arrays;
 
-/** Server-owned visual presentation of the RingWorld sky and visible light source. */
+/**
+ * Server-owned visual presentation of the RingWorld sky and visible light source.
+ */
 public record RingSkyProfile(Backdrop backdrop, LightSource lightSource, DayCycle dayCycle, int formatVersion) {
     public static final int FORMAT_VERSION = 1;
-    public static final RingSkyProfile DEFAULT = new RingSkyProfile(
-            Backdrop.ATMOSPHERE, LightSource.SMALL, DayCycle.CENTRAL, FORMAT_VERSION);
+    public static final RingSkyProfile DEFAULT = new RingSkyProfile(Backdrop.ATMOSPHERE, LightSource.SMALL, DayCycle.CENTRAL, FORMAT_VERSION);
 
-    public static final Codec<RingSkyProfile> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.fieldOf("backdrop").xmap(Backdrop::fromId, Backdrop::id)
-                    .forGetter(RingSkyProfile::backdrop),
-            Codec.INT.fieldOf("lightSource").xmap(LightSource::fromId, LightSource::id)
-                    .forGetter(RingSkyProfile::lightSource),
+    public static final Codec<RingSkyProfile> CODEC = RecordCodecBuilder.create(instance -> instance.group(Codec.STRING.fieldOf("backdrop").xmap(Backdrop::valueOf, Backdrop::name).forGetter(RingSkyProfile::backdrop), Codec.STRING.fieldOf("lightSource").xmap(LightSource::valueOf, LightSource::name).forGetter(RingSkyProfile::lightSource),
             // Absent in saves from before the orbital day (2026-11-22): central.
-            Codec.INT.optionalFieldOf("dayCycle", 0).xmap(DayCycle::fromId, DayCycle::id)
-                    .forGetter(RingSkyProfile::dayCycle),
-            Codec.INT.fieldOf("format").forGetter(RingSkyProfile::formatVersion)
-    ).apply(instance, RingSkyProfile::new));
+            Codec.STRING.optionalFieldOf("dayCycle", DayCycle.CENTRAL.name()).xmap(DayCycle::valueOf, DayCycle::name).forGetter(RingSkyProfile::dayCycle), Codec.INT.fieldOf("format").forGetter(RingSkyProfile::formatVersion)).apply(instance, RingSkyProfile::new));
 
     public RingSkyProfile {
         if (backdrop == null) throw new IllegalArgumentException("sky backdrop is required");
@@ -31,56 +24,56 @@ public record RingSkyProfile(Backdrop backdrop, LightSource lightSource, DayCycl
     }
 
     public enum Backdrop {
-        ATMOSPHERE(0, "Atmosphere"),
-        NIGHT(1, "Night"),
-        VOID(2, "Void");
+        ATMOSPHERE("Atmosphere"), NIGHT("Night"), VOID("Void");
 
-        private final int id;
         private final String label;
 
-        Backdrop(int id, String label) { this.id = id; this.label = label; }
-        public int id() { return id; }
-        public String label() { return label; }
+        Backdrop(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
         public Backdrop next() {
             Backdrop[] values = values();
             return values[(ordinal() + 1) % values.length];
         }
-        public static Backdrop fromId(int id) {
-            return Arrays.stream(values()).filter(value -> value.id == id).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("unknown sky backdrop " + id));
-        }
     }
 
     public enum LightSource {
-        SMALL(0, "Small", 3.0F),
-        LARGE(1, "Large", 15.0F),
-        /** Vanilla's own sun quad (half-width 30, about 9 degrees across). */
-        VANILLA(3, "Vanilla", 30.0F),
-        NONE(2, "None", 0.0F);
+        SMALL("Small", 3.0F), LARGE("Large", 15.0F),
+        /**
+         * Vanilla's own sun quad (half-width 30, about 9 degrees across).
+         */
+        VANILLA("Vanilla", 30.0F), NONE("None", 0.0F);
 
-        private final int id;
         private final String label;
         private final float halfWidth;
 
-        LightSource(int id, String label, float halfWidth) {
-            this.id = id;
+        LightSource(String label, float halfWidth) {
             this.label = label;
             this.halfWidth = halfWidth;
         }
-        public int id() { return id; }
-        public String label() { return label; }
-        public float halfWidth() { return halfWidth; }
+
+        public String label() {
+            return label;
+        }
+
+        public float halfWidth() {
+            return halfWidth;
+        }
+
         public LightSource next() {
             LightSource[] values = values();
             return values[(ordinal() + 1) % values.length];
         }
-        public static LightSource fromId(int id) {
-            return Arrays.stream(values()).filter(value -> value.id == id).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("unknown sky light source " + id));
-        }
     }
 
-    /** Pre-orbital form: central day cycle. */
+    /**
+     * Pre-orbital form: central day cycle.
+     */
     public RingSkyProfile(Backdrop backdrop, LightSource lightSource, int formatVersion) {
         this(backdrop, lightSource, DayCycle.CENTRAL, formatVersion);
     }
@@ -96,22 +89,21 @@ public record RingSkyProfile(Backdrop backdrop, LightSource lightSource, DayCycl
      * </ul>
      */
     public enum DayCycle {
-        CENTRAL(0, "Central"),
-        ORBITAL(1, "Orbital");
+        CENTRAL("Central"), ORBITAL("Orbital");
 
-        private final int id;
         private final String label;
 
-        DayCycle(int id, String label) { this.id = id; this.label = label; }
-        public int id() { return id; }
-        public String label() { return label; }
+        DayCycle(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
         public DayCycle next() {
             DayCycle[] values = values();
             return values[(ordinal() + 1) % values.length];
-        }
-        public static DayCycle fromId(int id) {
-            return Arrays.stream(values()).filter(value -> value.id == id).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("unknown day cycle " + id));
         }
     }
 

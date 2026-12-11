@@ -13,16 +13,18 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+
 import java.util.List;
 
 @Mixin(GameEventDispatcher.class)
-abstract class GameEventDispatcherMixin {
-    @Shadow @Final private ServerLevel level;
+public abstract class GameEventDispatcherMixin {
+    @Shadow
+    @Final
+    private ServerLevel level;
 
     // Both immediate and distance-ordered delivery need the same nearby source for travel and occlusion.
-    @ModifyVariable(method = "lambda$post$0", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private Vec3 ringworld$nearbySource(Vec3 source, List<GameEvent.ListenerInfo> queued, Holder<GameEvent> event,
-            Vec3 original, GameEvent.Context context, GameEventListener listener, Vec3 listenerPos) {
+    @ModifyVariable(method = "lambda$post$0", at = @At("HEAD"), argsOnly = true, name = "position")
+    private Vec3 nearbySource(Vec3 source, List<GameEvent.ListenerInfo> queued, Holder<GameEvent> event, Vec3 original, GameEvent.Context context, GameEventListener listener, Vec3 listenerPos) {
         if (level.dimension() != Level.OVERWORLD) return source;
         double x = RingWorldServer.geometryFor(level).nearestImageX(source.x, listenerPos.x);
         return x == source.x ? source : new Vec3(x, source.y, source.z);

@@ -27,8 +27,6 @@ import net.minecraft.world.phys.Vec3;
  * vehicle.</p>
  */
 public final class RingVehicleMotion {
-    private RingVehicleMotion() { }
-
     // ------------------------------------------------------------ pure helpers
 
     /**
@@ -43,8 +41,7 @@ public final class RingVehicleMotion {
      * True when this vehicle move is scaled: {@link #mayScale}, simulated on this
      * instance (local authority), and airborne at the start of the move.
      */
-    public static boolean scalesMove(boolean playerControlled, boolean passenger,
-                                     boolean localAuthority, boolean onGroundAtStart) {
+    public static boolean scalesMove(boolean playerControlled, boolean passenger, boolean localAuthority, boolean onGroundAtStart) {
         return mayScale(playerControlled, passenger) && localAuthority && !onGroundAtStart;
     }
 
@@ -55,20 +52,23 @@ public final class RingVehicleMotion {
      * 180 degree turn about the ring axis.
      */
     public static float[] turnedView(float yaw, float pitch) {
-        return new float[] {-yaw, -pitch};
+        return new float[]{-yaw, -pitch};
     }
 
     // ------------------------------------------------------------- live state
 
-    /** True when {@code vehicle} is controlled by a player (the vehicle's own test). */
+    /**
+     * True when {@code vehicle} is controlled by a player (the vehicle's own test).
+     */
     public static boolean isPlayerControlled(Entity vehicle) {
         return vehicle.isVehicle() && vehicle.getControllingPassenger() instanceof Player;
     }
 
-    /** {@link #mayScale} for a live vehicle, including the exemption callbacks. */
+    /**
+     * {@link #mayScale} for a live vehicle, including the exemption callbacks.
+     */
     public static boolean mayScale(Entity vehicle) {
-        return mayScale(isPlayerControlled(vehicle), vehicle.isPassenger())
-                && !RingAxis.isMotionExempt(vehicle);
+        return mayScale(isPlayerControlled(vehicle), vehicle.isPassenger()) && !RingAxis.isMotionExempt(vehicle);
     }
 
     /**
@@ -80,8 +80,8 @@ public final class RingVehicleMotion {
      */
     public static Vec3 scaleSelfMove(Entity vehicle, Vec3 delta) {
         if (delta.x == 0.0 || !vehicle.isVehicle()) return delta;
-        if (!scalesMove(isPlayerControlled(vehicle), vehicle.isPassenger(),
-                vehicle.isLocalInstanceAuthoritative(), vehicle.onGround())) return delta;
+        if (!scalesMove(isPlayerControlled(vehicle), vehicle.isPassenger(), vehicle.isLocalInstanceAuthoritative(), vehicle.onGround()))
+            return delta;
         double k = RingAxis.motionScale(vehicle.level(), vehicle.getY());
         if (!(k > 1.0)) return delta;
         // Exemption callbacks belong to other mods; ask them last.

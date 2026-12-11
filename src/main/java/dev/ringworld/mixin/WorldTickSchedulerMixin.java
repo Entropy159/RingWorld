@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.world.RingBlockCoordinates;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingTickSchedulerAccess;
 import net.minecraft.core.BlockPos;
@@ -10,32 +11,33 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Stores block and fluid ticks under the same canonical chunk as their block data. */
+/**
+ * Stores block and fluid ticks under the same canonical chunk as their block data.
+ */
 @Mixin(LevelTicks.class)
-abstract class WorldTickSchedulerMixin<T> implements RingTickSchedulerAccess {
-    @Unique private RingGeometry ringworld$geometry;
+public abstract class WorldTickSchedulerMixin<T> implements RingTickSchedulerAccess {
+    @Unique
+    private RingGeometry geometry;
 
     @Override
     public void ringworld$setGeometry(RingGeometry geometry) {
-        ringworld$geometry = geometry;
+        this.geometry = geometry;
     }
 
-    @ModifyVariable(method = {"hasScheduledTick", "willTickThisTick"}, at = @At("HEAD"), argsOnly = true)
-    private BlockPos ringworld$canonicalTickPosition(BlockPos pos) {
-        return ringworld$wrapTickPosition(pos);
+    @ModifyVariable(method = {"hasScheduledTick", "willTickThisTick"}, at = @At("HEAD"), argsOnly = true, name = "pos")
+    private BlockPos canonicalTickPosition(BlockPos pos) {
+        return wrapTickPosition(pos);
     }
 
     @Unique
-    private BlockPos ringworld$wrapTickPosition(BlockPos pos) {
-        return ringworld$geometry == null ? pos
-                : dev.ringworld.world.RingBlockCoordinates.canonicalBlockPos(pos, ringworld$geometry);
+    private BlockPos wrapTickPosition(BlockPos pos) {
+        return geometry == null ? pos : geometry.wrapBlockPos(pos);
     }
 
-    @ModifyVariable(method = "schedule", at = @At("HEAD"), argsOnly = true)
-    private ScheduledTick<T> ringworld$canonicalScheduledTick(ScheduledTick<T> tick) {
-        BlockPos pos = ringworld$wrapTickPosition(tick.pos());
+    @ModifyVariable(method = "schedule", at = @At("HEAD"), argsOnly = true, name = "tick")
+    private ScheduledTick<T> canonicalScheduledTick(ScheduledTick<T> tick) {
+        BlockPos pos = wrapTickPosition(tick.pos());
         if (pos == tick.pos()) return tick;
-        return new ScheduledTick<>(tick.type(), pos,
-                tick.triggerTick(), tick.priority(), tick.subTickOrder());
+        return new ScheduledTick<>(tick.type(), pos, tick.triggerTick(), tick.priority(), tick.subTickOrder());
     }
 }

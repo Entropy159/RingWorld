@@ -9,14 +9,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SkyRenderState.class)
-abstract class SkyRenderStateMixin implements RingSkyView.Holder {
-    @Unique private RingSkyView ringworld$view;
+public abstract class SkyRenderStateMixin implements RingSkyView.Holder {
+    @Unique
+    private RingSkyView view;
 
     @Inject(method = "reset", at = @At("HEAD"))
-    private void ringworld$forgetView(CallbackInfo ci) {
-        ringworld$view = null;
+    private void forgetView(CallbackInfo ci) {
+        view = null;
     }
 
-    @Override public RingSkyView ringworld$view() { return ringworld$view; }
-    @Override public void ringworld$view(RingSkyView view) { ringworld$view = view; }
+    @Override
+    public RingSkyView ringworld$view() {
+        return view;
+    }
+
+    @Override
+    public void ringworld$view(RingSkyView view) {
+        this.view = view;
+    }
 }

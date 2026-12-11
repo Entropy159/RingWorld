@@ -2,39 +2,30 @@ package dev.ringworld.client.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.*;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import dev.ringworld.RingWorldMod;
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.world.RingCloudBounds;
 import dev.ringworld.world.RingGeometry;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
+import org.joml.*;
+
+import java.lang.Math;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 /**
  * Distant cloud ring (experiment branch, 2026-11-22).
@@ -59,23 +50,20 @@ import org.joml.Vector4f;
  */
 public final class RingCloudRing {
     private static final Identifier CLOUDS = Identifier.withDefaultNamespace("textures/environment/clouds.png");
-    private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("ringworld", "pipeline/ring_clouds"))
-            .withVertexShader(Identifier.fromNamespaceAndPath("ringworld", "core/ring_clouds"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("ringworld", "core/ring_clouds"))
-            .withShaderDefine("RINGWORLD_REVERSED_DEPTH")
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withCull(false)
+    private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET).withLocation(RingWorldMod.id("pipeline/ring_clouds")).withVertexShader(RingWorldMod.id("core/ring_clouds")).withFragmentShader(RingWorldMod.id("core/ring_clouds")).withShaderDefine("RINGWORLD_REVERSED_DEPTH").withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withCull(false)
             // Depth test only. The sheet draws in the sky pass, before the chunks; writing
             // depth let an opaque cloud texel hide real terrain behind it when the cloud
             // distance was set below about 1.2x the render distance.
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build();
-    /** Vanilla CloudRenderer constants (26.3). */
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)).withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build();
+    /**
+     * Vanilla CloudRenderer constants (26.3).
+     */
     private static final float BLOCKS_PER_TICK = 0.03F;
     private static final long TICKS_PER_CELL = 400L;
     private static final float Z_OFFSET = 3.96F;
-    /** Blocks of circumference per mesh segment. */
+    /**
+     * Blocks of circumference per mesh segment.
+     */
     private static final int SEGMENT_BLOCKS = 8;
 
     private static GpuBuffer vertexBuffer;
@@ -83,9 +71,9 @@ public final class RingCloudRing {
     private static RingGeometry meshGeometry;
     private static float meshY = Float.NaN;
 
-    private RingCloudRing() { }
-
-    public static RenderPipeline pipeline() { return PIPELINE; }
+    public static RenderPipeline pipeline() {
+        return PIPELINE;
+    }
 
     /**
      * @param skyColor the sky colour behind the clouds. Passed in the transform (the W of
@@ -94,8 +82,7 @@ public final class RingCloudRing {
      *                 ring's textures are uploaded just before this pass (cause not pinned
      *                 down; the uniform appears not to be reliably bound here then).
      */
-    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view,
-                              org.joml.Vector3fc skyColor) {
+    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view, Vector3fc skyColor) {
         if (!RingCloudFrame.visible()) return;
         ClientLevel world = view.world();
         RingGeometry geometry = view.geometry();
@@ -119,37 +106,25 @@ public final class RingCloudRing {
         try {
             modelView.mul(matrices.last().pose());
             if (!dev.ringworld.client.RingDistortionTuning.enabled()) {
-                modelView.translate(0.0F, (float)geometry.physicalRadiusAt(camera.y), (float)-camera.z);
-                modelView.rotateZ((float)-cameraAngle);
+                modelView.translate(0.0F, (float) geometry.physicalRadiusAt(camera.y), (float) -camera.z);
+                modelView.rotateZ((float) -cameraAngle);
             }
             int argb = RingCloudFrame.color();
             float alpha = ((argb >>> 24) & 0xFF) / 255.0F;
-            Vector4f color = new Vector4f(((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F,
-                    (argb & 0xFF) / 255.0F, alpha <= 0.0F ? 0.8F : alpha);
+            Vector4f color = new Vector4f(((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F, alpha <= 0.0F ? 0.8F : alpha);
             int textureWidth = clouds.getWidth(0);
-            float drift = ((RingCloudFrame.gameTime() % (textureWidth * TICKS_PER_CELL))
-                    + RingCloudFrame.partialTick()) * BLOCKS_PER_TICK;
+            float drift = ((RingCloudFrame.gameTime() % (textureWidth * TICKS_PER_CELL)) + RingCloudFrame.partialTick()) * BLOCKS_PER_TICK;
             float range = RingCloudFrame.rangeChunks() * 16.0F;
-            Matrix4f params = dev.ringworld.client.RingLocalClock.orbitalShaderParams(world, new Matrix4f()
-                    .translation((float)camera.x, (float)camera.y, (float)camera.z))
-                    .m00(range * 0.85F).m01(range)
-                    .m10(drift).m11(Z_OFFSET)
-                    .m03(skyColor.x()).m13(skyColor.y()).m23(skyColor.z());
-            GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
-                    modelView, color,
-                    new Vector3f((float)cameraAngle, (float)camera.z, RingSurfaceGpu.farBackgroundDepth()),
-                    params);
-            var alternateUniforms = view.primary() ? null
-                    : ((RingRenderUniforms.SkyViewSource)client.gameRenderer).ringworld$skyViewBuffer(world, view);
+            Matrix4f params = dev.ringworld.client.RingLocalClock.orbitalShaderParams(world, new Matrix4f().translation((float) camera.x, (float) camera.y, (float) camera.z)).m00(range * 0.85F).m01(range).m10(drift).m11(Z_OFFSET).m03(skyColor.x()).m13(skyColor.y()).m23(skyColor.z());
+            GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, color, new Vector3f((float) cameraAngle, (float) camera.z, RingSurfaceGpu.farBackgroundDepth()), params);
+            var alternateUniforms = view.primary() ? null : ((RingRenderUniforms.SkyViewSource) client.gameRenderer).ringworld$skyViewBuffer(world, view);
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            try (RenderPass pass = encoder.createRenderPass(() -> "RingWorld distant clouds",
-                    target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
+            try (RenderPass pass = encoder.createRenderPass(() -> "RingWorld distant clouds", target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transforms);
                 if (alternateUniforms != null) pass.setUniform(RingShaderContract.UNIFORM, alternateUniforms);
-                pass.setUniform("Sampler0", clouds, RenderSystem.getSamplerCache().getSampler(
-                        AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.NEAREST, FilterMode.NEAREST, false));
+                pass.setUniform("Sampler0", clouds, RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.NEAREST, FilterMode.NEAREST, false));
                 pass.setVertexBuffer(0, vertexBuffer.slice());
                 pass.draw(vertexCount, 1, 0, 0);
             }
@@ -159,13 +134,15 @@ public final class RingCloudRing {
         }
     }
 
-    /** One strip around the whole ring at the deck's physical radius, band-wide in Z. */
+    /**
+     * One strip around the whole ring at the deck's physical radius, band-wide in Z.
+     */
     private static void ensureMesh(RingGeometry geometry, float deckY) {
         if (vertexBuffer != null && geometry.equals(meshGeometry) && deckY == meshY) return;
         release();
         int circumference = geometry.circumferenceBlocks();
         int segments = Math.max(256, circumference / SEGMENT_BLOCKS);
-        float radius = (float)geometry.physicalRadiusAt(deckY);
+        float radius = (float) geometry.physicalRadiusAt(deckY);
         float minZ = geometry.minWidthZ();
         float maxZ = geometry.maxWidthZ() + 1.0F;
         int vertices = segments * 6;
@@ -173,11 +150,11 @@ public final class RingCloudRing {
         try (ByteBufferBuilder allocator = ByteBufferBuilder.exactlySized(vertices * format.getVertexSize())) {
             BufferBuilder builder = new BufferBuilder(allocator, PrimitiveTopology.TRIANGLES, format);
             for (int i = 0; i < segments; i++) {
-                float x0 = (float)((double)i * circumference / segments);
-                float x1 = (float)((double)(i + 1) * circumference / segments);
+                float x0 = (float) ((double) i * circumference / segments);
+                float x1 = (float) ((double) (i + 1) * circumference / segments);
                 double a0 = Math.PI * 2.0 * x0 / circumference, a1 = Math.PI * 2.0 * x1 / circumference;
-                float sx0 = (float)(radius * Math.sin(a0)), sy0 = (float)(-radius * Math.cos(a0));
-                float sx1 = (float)(radius * Math.sin(a1)), sy1 = (float)(-radius * Math.cos(a1));
+                float sx0 = (float) (radius * Math.sin(a0)), sy0 = (float) (-radius * Math.cos(a0));
+                float sx1 = (float) (radius * Math.sin(a1)), sy1 = (float) (-radius * Math.cos(a1));
                 vertex(builder, sx0, sy0, minZ, x0);
                 vertex(builder, sx1, sy1, minZ, x1);
                 vertex(builder, sx1, sy1, maxZ, x1);
@@ -186,8 +163,7 @@ public final class RingCloudRing {
                 vertex(builder, sx0, sy0, maxZ, x0);
             }
             try (MeshData data = builder.buildOrThrow()) {
-                vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "RingWorld distant clouds",
-                        GpuBuffer.USAGE_VERTEX, data.vertexBuffer());
+                vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "RingWorld distant clouds", GpuBuffer.USAGE_VERTEX, data.vertexBuffer());
             }
         }
         vertexCount = vertices;

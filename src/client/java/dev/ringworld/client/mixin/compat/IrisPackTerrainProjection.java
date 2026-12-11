@@ -30,8 +30,7 @@ abstract class IrisPackTerrainProjection {
         // A mixed-in class belongs to Iris on a modular loader. Resolve the actual RingWorld asset
         // through Minecraft.
         var path =
-                net.minecraft.resources.Identifier.fromNamespaceAndPath(
-                        "ringworld", "shaders/include/projection.glsl");
+                RingWorldMod.id("shaders/include/projection.glsl");
         try (var in =
                 net.minecraft.client.Minecraft.getInstance()
                         .getResourceManager()

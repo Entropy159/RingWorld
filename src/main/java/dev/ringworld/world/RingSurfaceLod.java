@@ -19,15 +19,14 @@ public final class RingSurfaceLod {
 
     public static final int VANILLA_SAND_TOP_RGB = 0xdbcfa3;
 
-    private RingSurfaceLod() { }
-
-    /** Resolve source light and, when requested, surface colour inside one display texel. */
-    public static int detailTexel(RingTerrainAtlas source, int x, int y, int width, int height,
-                                  int terrainRgb, boolean sourceColor) {
-        int left = (int)((long)x * source.columns() / width);
-        int top = (int)((long)y * source.rows() / height);
-        int right = Math.max(left + 1, (int)((long)(x + 1) * source.columns() / width));
-        int bottom = Math.max(top + 1, (int)((long)(y + 1) * source.rows() / height));
+    /**
+     * Resolve source light and, when requested, surface colour inside one display texel.
+     */
+    public static int detailTexel(RingTerrainAtlas source, int x, int y, int width, int height, int terrainRgb, boolean sourceColor) {
+        int left = (int) ((long) x * source.columns() / width);
+        int top = (int) ((long) y * source.rows() / height);
+        int right = Math.max(left + 1, (int) ((long) (x + 1) * source.columns() / width));
+        int bottom = Math.max(top + 1, (int) ((long) (y + 1) * source.rows() / height));
         int count = (right - left) * (bottom - top);
         int red = 0, green = 0, blue = 0, light = 0, peak = 0;
         for (int row = top; row < bottom; row++) {
@@ -45,12 +44,14 @@ public final class RingSurfaceLod {
         }
         if (sourceColor) terrainRgb = (red / count << 16) | (green / count << 8) | blue / count;
         // Preserve a sub-texel lamp at reduced brightness, only in the texel containing it.
-        double level = (peak + light / (double)count) * 0.5;
-        int alpha = (int)Math.round(level * 255.0 / 15.0);
+        double level = (peak + light / (double) count) * 0.5;
+        int alpha = (int) Math.round(level * 255.0 / 15.0);
         return alpha << 24 | terrainRgb;
     }
 
-    /** Encodes atlas coverage as transparency without inventing missing terrain. */
+    /**
+     * Encodes atlas coverage as transparency without inventing missing terrain.
+     */
     public static int surfaceArgb(int rgb, double coverage) {
         if (!Double.isFinite(coverage)) {
             throw new IllegalArgumentException("surface coverage must be finite");
@@ -82,8 +83,7 @@ public final class RingSurfaceLod {
      * but a dedicated server never does. Treating that zero as a real biome
      * tint made newly generated remote atlases overwhelmingly black.</p>
      */
-    public static int applyTextureLuminanceWithMapFallback(
-            int biomeTint, int mapColor, double luminance) {
+    public static int applyTextureLuminanceWithMapFallback(int biomeTint, int mapColor, double luminance) {
         int tint = biomeTint & 0xFFFFFF;
         int fallback = mapColor & 0xFFFFFF;
         return applyTextureLuminance(tint == 0 && fallback != 0 ? fallback : tint, luminance);
@@ -96,10 +96,7 @@ public final class RingSurfaceLod {
      * slope magnitude rather than an arbitrary compass-facing light. A small
      * local-height term keeps ridges and valleys readable after mipmapping.</p>
      */
-    public static int shadeSurfaceColor(int rgb, double centerHeight,
-                                        double leftHeight, double rightHeight,
-                                        double lowerHeight, double upperHeight,
-                                        double sampleSpacingX, double sampleSpacingZ) {
+    public static int shadeSurfaceColor(int rgb, double centerHeight, double leftHeight, double rightHeight, double lowerHeight, double upperHeight, double sampleSpacingX, double sampleSpacingZ) {
         if (!(sampleSpacingX > 0.0) || !(sampleSpacingZ > 0.0)) {
             throw new IllegalArgumentException("surface sample spacing must be positive");
         }
@@ -130,8 +127,7 @@ public final class RingSurfaceLod {
     }
 
     private static int[] buildNextMip(int[] source, int sourceWidth, int sourceHeight, boolean alphaWeighted) {
-        if (sourceWidth <= 0 || sourceHeight <= 0
-                || source.length != (long)sourceWidth * sourceHeight) {
+        if (sourceWidth <= 0 || sourceHeight <= 0 || source.length != (long) sourceWidth * sourceHeight) {
             throw new IllegalArgumentException("invalid source mip dimensions");
         }
         int targetWidth = Math.max(1, sourceWidth >> 1);
@@ -140,8 +136,7 @@ public final class RingSurfaceLod {
         if ((sourceWidth > 1 && sourceWidth % 2 != 0) || (sourceHeight > 1 && sourceHeight % 2 != 0)) {
             for (int y = 0; y < targetHeight; y++) {
                 for (int x = 0; x < targetWidth; x++) {
-                    target[y * targetWidth + x] = areaSample(source, sourceWidth, sourceHeight,
-                            targetWidth, targetHeight, x, y, alphaWeighted);
+                    target[y * targetWidth + x] = areaSample(source, sourceWidth, sourceHeight, targetWidth, targetHeight, x, y, alphaWeighted);
                 }
             }
             return target;
@@ -154,9 +149,7 @@ public final class RingSurfaceLod {
                 int x1 = Math.floorMod(x0 + 1, sourceWidth);
                 int first = source[y0 * sourceWidth + x0], second = source[y0 * sourceWidth + x1];
                 int third = source[y1 * sourceWidth + x0], fourth = source[y1 * sourceWidth + x1];
-                target[y * targetWidth + x] = alphaWeighted
-                        ? averageArgb(first, second, third, fourth)
-                        : averageChannels(first, second, third, fourth);
+                target[y * targetWidth + x] = alphaWeighted ? averageArgb(first, second, third, fourth) : averageChannels(first, second, third, fourth);
             }
         }
         return target;
@@ -164,16 +157,15 @@ public final class RingSurfaceLod {
 
     // An odd dimension makes a destination texel overlap up to three source texels
     // on that axis. Integer overlap lengths keep both ends in the correct UV footprint.
-    private static int areaSample(int[] source, int width, int height, int targetWidth, int targetHeight,
-                                  int x, int y, boolean alphaWeighted) {
-        long left = (long)x * width, top = (long)y * height;
+    private static int areaSample(int[] source, int width, int height, int targetWidth, int targetHeight, int x, int y, boolean alphaWeighted) {
+        long left = (long) x * width, top = (long) y * height;
         long right = left + width, bottom = top + height;
         long red = 0, green = 0, blue = 0, alpha = 0;
-        for (int sy = (int)(top / targetHeight); (long)sy * targetHeight < bottom; sy++) {
-            long rowStart = (long)sy * targetHeight;
+        for (int sy = (int) (top / targetHeight); (long) sy * targetHeight < bottom; sy++) {
+            long rowStart = (long) sy * targetHeight;
             long overlapY = Math.min(bottom, rowStart + targetHeight) - Math.max(top, rowStart);
-            for (int sx = (int)(left / targetWidth); (long)sx * targetWidth < right; sx++) {
-                long colStart = (long)sx * targetWidth;
+            for (int sx = (int) (left / targetWidth); (long) sx * targetWidth < right; sx++) {
+                long colStart = (long) sx * targetWidth;
                 long weight = overlapY * (Math.min(right, colStart + targetWidth) - Math.max(left, colStart));
                 int pixel = source[sy * width + sx];
                 alpha += weight * (pixel >>> 24);
@@ -183,48 +175,27 @@ public final class RingSurfaceLod {
                 blue += colorWeight * (pixel & 255);
             }
         }
-        long area = (long)width * height;
+        long area = (long) width * height;
         long colorWeight = alphaWeighted ? alpha : area;
         if (colorWeight == 0) return 0;
-        return (int)((alpha + area / 2) / area) << 24
-                | (int)((red + colorWeight / 2) / colorWeight) << 16
-                | (int)((green + colorWeight / 2) / colorWeight) << 8
-                | (int)((blue + colorWeight / 2) / colorWeight);
+        return (int) ((alpha + area / 2) / area) << 24 | (int) ((red + colorWeight / 2) / colorWeight) << 16 | (int) ((green + colorWeight / 2) / colorWeight) << 8 | (int) ((blue + colorWeight / 2) / colorWeight);
     }
 
     private static int averageChannels(int first, int second, int third, int fourth) {
-        int alpha = ((first >>> 24) + (second >>> 24)
-                + (third >>> 24) + (fourth >>> 24) + 2) >> 2;
-        int red = ((first >> 16 & 0xFF) + (second >> 16 & 0xFF)
-                + (third >> 16 & 0xFF) + (fourth >> 16 & 0xFF) + 2) >> 2;
-        int green = ((first >> 8 & 0xFF) + (second >> 8 & 0xFF)
-                + (third >> 8 & 0xFF) + (fourth >> 8 & 0xFF) + 2) >> 2;
-        int blue = ((first & 0xFF) + (second & 0xFF)
-                + (third & 0xFF) + (fourth & 0xFF) + 2) >> 2;
+        int alpha = ((first >>> 24) + (second >>> 24) + (third >>> 24) + (fourth >>> 24) + 2) >> 2;
+        int red = ((first >> 16 & 0xFF) + (second >> 16 & 0xFF) + (third >> 16 & 0xFF) + (fourth >> 16 & 0xFF) + 2) >> 2;
+        int green = ((first >> 8 & 0xFF) + (second >> 8 & 0xFF) + (third >> 8 & 0xFF) + (fourth >> 8 & 0xFF) + 2) >> 2;
+        int blue = ((first & 0xFF) + (second & 0xFF) + (third & 0xFF) + (fourth & 0xFF) + 2) >> 2;
         return alpha << 24 | red << 16 | green << 8 | blue;
     }
 
     private static int averageArgb(int first, int second, int third, int fourth) {
-        int alpha = ((first >>> 24) + (second >>> 24)
-                + (third >>> 24) + (fourth >>> 24) + 2) >> 2;
-        int alphaTotal = (first >>> 24) + (second >>> 24)
-                + (third >>> 24) + (fourth >>> 24);
+        int alpha = ((first >>> 24) + (second >>> 24) + (third >>> 24) + (fourth >>> 24) + 2) >> 2;
+        int alphaTotal = (first >>> 24) + (second >>> 24) + (third >>> 24) + (fourth >>> 24);
         if (alphaTotal == 0) return 0;
-        int red = ((first >> 16 & 0xFF) * (first >>> 24)
-                + (second >> 16 & 0xFF) * (second >>> 24)
-                + (third >> 16 & 0xFF) * (third >>> 24)
-                + (fourth >> 16 & 0xFF) * (fourth >>> 24)
-                + alphaTotal / 2) / alphaTotal;
-        int green = ((first >> 8 & 0xFF) * (first >>> 24)
-                + (second >> 8 & 0xFF) * (second >>> 24)
-                + (third >> 8 & 0xFF) * (third >>> 24)
-                + (fourth >> 8 & 0xFF) * (fourth >>> 24)
-                + alphaTotal / 2) / alphaTotal;
-        int blue = ((first & 0xFF) * (first >>> 24)
-                + (second & 0xFF) * (second >>> 24)
-                + (third & 0xFF) * (third >>> 24)
-                + (fourth & 0xFF) * (fourth >>> 24)
-                + alphaTotal / 2) / alphaTotal;
+        int red = ((first >> 16 & 0xFF) * (first >>> 24) + (second >> 16 & 0xFF) * (second >>> 24) + (third >> 16 & 0xFF) * (third >>> 24) + (fourth >> 16 & 0xFF) * (fourth >>> 24) + alphaTotal / 2) / alphaTotal;
+        int green = ((first >> 8 & 0xFF) * (first >>> 24) + (second >> 8 & 0xFF) * (second >>> 24) + (third >> 8 & 0xFF) * (third >>> 24) + (fourth >> 8 & 0xFF) * (fourth >>> 24) + alphaTotal / 2) / alphaTotal;
+        int blue = ((first & 0xFF) * (first >>> 24) + (second & 0xFF) * (second >>> 24) + (third & 0xFF) * (third >>> 24) + (fourth & 0xFF) * (fourth >>> 24) + alphaTotal / 2) / alphaTotal;
         return alpha << 24 | red << 16 | green << 8 | blue;
     }
 
@@ -236,7 +207,7 @@ public final class RingSurfaceLod {
     }
 
     private static int clampChannel(double value) {
-        return Math.max(0, Math.min(255, (int)Math.round(value)));
+        return Math.max(0, Math.min(255, (int) Math.round(value)));
     }
 
     private static double clamp(double value, double minimum, double maximum) {

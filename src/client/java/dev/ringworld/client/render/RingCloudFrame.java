@@ -13,8 +13,6 @@ public final class RingCloudFrame {
     private static boolean visible;
     private static long capturedNanos;
 
-    private RingCloudFrame() { }
-
     public static void capture(int argb, boolean cloudsOn, int range, long time, float partial) {
         color = argb;
         visible = cloudsOn;
@@ -24,13 +22,27 @@ public final class RingCloudFrame {
         capturedNanos = System.nanoTime();
     }
 
-    /** False when clouds are off, or when vanilla stopped calling its cloud renderer
-     *  (it may skip the call entirely with clouds off), so a stale capture never shows. */
+    /**
+     * False when clouds are off, or when vanilla stopped calling its cloud renderer
+     * (it may skip the call entirely with clouds off), so a stale capture never shows.
+     */
     public static boolean visible() {
-        return visible && System.nanoTime() - capturedNanos < 500_000_000L;
+        return visible && System.nanoTime() - capturedNanos < 500000000L;
     }
-    public static int color() { return color; }
-    public static int rangeChunks() { return rangeChunks; }
-    public static long gameTime() { return gameTime; }
-    public static float partialTick() { return partialTick; }
+
+    public static int color() {
+        return color;
+    }
+
+    public static int rangeChunks() {
+        return rangeChunks;
+    }
+
+    public static long gameTime() {
+        return gameTime;
+    }
+
+    public static float partialTick() {
+        return partialTick;
+    }
 }

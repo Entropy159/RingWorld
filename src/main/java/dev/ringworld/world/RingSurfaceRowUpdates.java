@@ -1,12 +1,14 @@
 package dev.ringworld.world;
 
-/** Select contiguous changed scanlines independently for every mip of a reusable Atlas texture. */
+/**
+ * Select contiguous changed scanlines independently for every mip of a reusable Atlas texture.
+ */
 public final class RingSurfaceRowUpdates {
-    private RingSurfaceRowUpdates() { }
-
     public static final int UPLOAD_BUDGET = 512 * 1024;
 
-    /** Count changed texels across all mips. Return -1 if the shapes differ or a full upload is preferable. */
+    /**
+     * Count changed texels across all mips. Return -1 if the shapes differ or a full upload is preferable.
+     */
     public static int smallPatchTexels(long[][] displayed, int displayedWidth, long[][] next, int width) {
         if (displayed == null || displayedWidth != width || displayed.length != next.length) return -1;
         long changed = 0;
@@ -16,13 +18,13 @@ public final class RingSurfaceRowUpdates {
             long[] after = next[mip];
             if (before.length != after.length) return -1;
             int stride = Math.max(1, width >> mip);
-            total += (long)stride * after.length;
+            total += (long) stride * after.length;
             for (int row = 0; row < after.length; row++) {
                 if (before[row] != after[row]) changed += stride;
             }
             if (changed > UPLOAD_BUDGET) return -1;
         }
-        return changed * 2 < total ? (int)changed : -1;
+        return changed * 2 < total ? (int) changed : -1;
     }
 
     @FunctionalInterface
@@ -34,7 +36,9 @@ public final class RingSurfaceRowUpdates {
         return new Cursor(resident, next, width).transferNext(Integer.MAX_VALUE, upload);
     }
 
-    /** Resumes a partially populated, unpublished target. A null resident means every row is new. */
+    /**
+     * Resumes a partially populated, unpublished target. A null resident means every row is new.
+     */
     public static final class Cursor {
         private final long[][] resident, next;
         private final int width;
@@ -46,7 +50,9 @@ public final class RingSurfaceRowUpdates {
             this.width = width;
         }
 
-        public boolean done() { return mip == next.length; }
+        public boolean done() {
+            return mip == next.length;
+        }
 
         public int transferNext(int budget, Upload upload) {
             if (budget < width) throw new IllegalArgumentException("budget must fit one full row");
@@ -65,7 +71,10 @@ public final class RingSurfaceRowUpdates {
                     upload.rows(mip, first, row - first);
                     texels += (row - first) * stride;
                 }
-                if (row == after.length) { mip++; row = 0; }
+                if (row == after.length) {
+                    mip++;
+                    row = 0;
+                }
             }
             return texels;
         }

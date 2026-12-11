@@ -10,11 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(ModelBlockRenderer.class)
-abstract class DripstoneModelMixin {
-    @ModifyArg(method = "tesselateBlock", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"),
-            index = 0)
-    private BlockPos ringworld$modelOffsetPosition(BlockPos position, @Local(argsOnly = true) BlockState state) {
+public abstract class DripstoneModelMixin {
+    @ModifyArg(method = "tesselateBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"), index = 0)
+    private BlockPos modelOffsetPosition(BlockPos position, @Local(argsOnly = true, name = "blockState") BlockState state) {
         return ClientRingState.dripstoneOffsetPosition(state, position);
     }
 }

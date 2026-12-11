@@ -23,14 +23,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * section there, which lights whatever stands on a build-limit platform.
  */
 @Mixin(LightEngine.class)
-abstract class ExteriorSkyLightMixin {
-    @Shadow @Final protected LightChunkGetter chunkSource;
+public abstract class ExteriorSkyLightMixin {
+    @Shadow
+    @Final
+    protected LightChunkGetter chunkSource;
 
     @Inject(method = "getLightValue", at = @At("HEAD"), cancellable = true)
-    private void ringworld$lightExteriorSky(BlockPos pos, CallbackInfoReturnable<Integer> cir) {
+    private void lightExteriorSky(BlockPos pos, CallbackInfoReturnable<Integer> cir) {
         var geometry = ClientRingState.geometry();
         if (geometry == null || !(chunkSource.getLevel() instanceof ClientLevel level)) return;
-        boolean sky = (Object)this instanceof SkyLightEngine;
+        boolean sky = (Object) this instanceof SkyLightEngine;
         if (pos.getY() > level.getMaxY() + 16) {
             cir.setReturnValue(sky ? 15 : 0);
         } else if (sky && (pos.getZ() < geometry.minWidthZ() || pos.getZ() > geometry.maxWidthZ())) {

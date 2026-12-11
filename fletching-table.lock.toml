@@ -7,6 +7,13 @@
 # - Set `dev.kikugie.fletching-table.lock-file=custom-name.toml` property to change the filename.
 # - Set `dev.kikugie.fletching-table.dynamic-dependencies=true` property to disable this feature.
 
+[[c2me-fabric]]
+key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
+result = [
+  # https://modrinth.com/project/VSNURh3q/version/uJXIGMNg
+  "maven.modrinth:VSNURh3q:uJXIGMNg"
+]
+
 [[sodium]]
 key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
 result = [
