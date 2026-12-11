@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingTopology;
 import net.minecraft.server.level.ServerLevel;
@@ -25,7 +26,7 @@ import java.util.function.Predicate;
 public abstract class ProjectileUtilMixin {
     @Inject(method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;", at = @At("HEAD"), cancellable = true)
     private static void periodicEntityCollision(Level world, Entity source, Vec3 start, Vec3 end, AABB query, Predicate<Entity> predicate, float margin, CallbackInfoReturnable<EntityHitResult> cir) {
-        if (!(world instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD) return;
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) return;
 
         RingTopology topology = new RingTopology(RingWorldServer.geometryFor(serverWorld));
         double nearestDistance = Double.MAX_VALUE;
@@ -52,7 +53,7 @@ public abstract class ProjectileUtilMixin {
      */
     @Inject(method = "getManyEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;FLnet/minecraft/world/level/ClipContext$Block;ZZ)Ljava/util/Collection;", at = @At("HEAD"), cancellable = true)
     private static void periodicPiercingCollisions(Level world, Entity source, Vec3 start, Vec3 end, AABB query, Predicate<Entity> predicate, float margin, ClipContext.Block shapeType, boolean includeInside, boolean projectSurfaceHitLocation, CallbackInfoReturnable<Collection<EntityHitResult>> cir) {
-        if (!(world instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD) return;
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) return;
 
         RingTopology topology = new RingTopology(RingWorldServer.geometryFor(serverWorld));
         Collection<EntityHitResult> hits = new ArrayList<>();

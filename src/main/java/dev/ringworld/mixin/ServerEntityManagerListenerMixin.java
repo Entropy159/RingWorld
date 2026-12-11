@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import net.minecraft.core.BlockPos;
@@ -25,7 +26,7 @@ public abstract class ServerEntityManagerListenerMixin {
 
     @Redirect(method = "onMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/SectionPos;asLong(Lnet/minecraft/core/BlockPos;)J"))
     private long canonicalMovingSection(BlockPos pos) {
-        if (!(entity instanceof Entity minecraftEntity) || !(minecraftEntity.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) {
+        if (!(entity instanceof Entity minecraftEntity) || !(minecraftEntity.level() instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world)) {
             return SectionPos.asLong(pos);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(world);

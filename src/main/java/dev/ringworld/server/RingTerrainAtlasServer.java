@@ -3,6 +3,7 @@ package dev.ringworld.server;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.ringworld.RingWorldMod;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.net.*;
 import dev.ringworld.world.*;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -15,7 +16,6 @@ import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.io.IOException;
@@ -46,23 +46,22 @@ public final class RingTerrainAtlasServer {
             generationRate.then(Commands.literal(Integer.toString(rate)).executes(context -> chunkGenerationRate(context.getSource(), rate)));
         }
         dispatcher.register(Commands.literal("ringworld").requires(Commands.hasPermission(new PermissionCheck.Require(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS)))).then(generationRate).then(Commands.literal("building").then(Commands.literal("outside").then(Commands.literal("on").executes(c -> outsideBuilding(c.getSource(), true))).then(Commands.literal("off").executes(c -> outsideBuilding(c.getSource(), false))).then(Commands.literal("show").executes(c -> outsideBuilding(c.getSource(), null))))).then(Commands.literal("atlas").then(Commands.literal("status").executes(context -> {
-                    ServerLevel world = context.getSource().getServer().getLevel(Level.OVERWORLD);
-                    context.getSource().sendSuccess(() -> Component.literal(world == null ? "RingWorld Overworld is unavailable" : "RingWorld atlas: " + RingAtlasPregenerationService.status(world)), false);
-                    return world == null ? 0 : 1;
+                    ServerLevel world = context.getSource().getLevel();
+                    context.getSource().sendSuccess(() -> Component.literal("RingWorld atlas: " + RingAtlasPregenerationService.status(world)), false);
+                    return 1;
                 })).then(Commands.literal("recolour").executes(context -> {
-                    ServerLevel world = context.getSource().getServer().getLevel(Level.OVERWORLD);
-                    if (world == null) return 0;
+                    ServerLevel world = context.getSource().getLevel();
                     String result = RingAtlasPregenerationService.recolour(world);
                     context.getSource().sendSuccess(() -> Component.literal("RingWorld Atlas " + result), false);
                     return 1;
-                })).then(Commands.literal("start").executes(context -> control(context.getSource().getServer().getLevel(Level.OVERWORLD), AtlasPregenerationAction.START, context.getSource()))).then(Commands.literal("pause").executes(context -> control(context.getSource().getServer().getLevel(Level.OVERWORLD), AtlasPregenerationAction.PAUSE, context.getSource()))).then(Commands.literal("resume").executes(context -> control(context.getSource().getServer().getLevel(Level.OVERWORLD), AtlasPregenerationAction.RESUME, context.getSource())))).then(Commands.literal("sky").then(Commands.argument("backdrop", StringArgumentType.word()).executes(context -> setSkyBackdrop(context.getSource(), StringArgumentType.getString(context, "backdrop"))))).then(Commands.literal("sun").then(Commands.argument("style", StringArgumentType.word()).executes(context -> setSunStyle(context.getSource(), StringArgumentType.getString(context, "style")))))
+                })).then(Commands.literal("start").executes(context -> control(context.getSource().getLevel(), AtlasPregenerationAction.START, context.getSource()))).then(Commands.literal("pause").executes(context -> control(context.getSource().getLevel(), AtlasPregenerationAction.PAUSE, context.getSource()))).then(Commands.literal("resume").executes(context -> control(context.getSource().getLevel(), AtlasPregenerationAction.RESUME, context.getSource())))).then(Commands.literal("sky").then(Commands.argument("backdrop", StringArgumentType.word()).executes(context -> setSkyBackdrop(context.getSource(), StringArgumentType.getString(context, "backdrop"))))).then(Commands.literal("sun").then(Commands.argument("style", StringArgumentType.word()).executes(context -> setSunStyle(context.getSource(), StringArgumentType.getString(context, "style")))))
                 // Fixed sub-commands (not a free word) so both values tab-complete.
                 .then(Commands.literal("daycycle").executes(context -> reportDayCycle(context.getSource())).then(Commands.literal("central").executes(context -> setDayCycle(context.getSource(), "central"))).then(Commands.literal("orbital").executes(context -> setDayCycle(context.getSource(), "orbital")))));
     }
 
     private static int chunkGenerationRate(CommandSourceStack source, Integer rate) {
-        ServerLevel world = source.getServer().getLevel(Level.OVERWORLD);
-        if (world == null || !RingAtlasPregenerationService.setChunkGenerationRate(world, rate)) {
+        ServerLevel world = source.getLevel();
+        if (!RingAtlasPregenerationService.setChunkGenerationRate(world, rate)) {
             source.sendFailure(Component.literal("RingWorld terrain atlas is unavailable"));
             return 0;
         }
@@ -71,8 +70,7 @@ public final class RingTerrainAtlasServer {
     }
 
     private static int outsideBuilding(CommandSourceStack source, Boolean enabled) {
-        ServerLevel world = source.getServer().getLevel(Level.OVERWORLD);
-        if (world == null) return 0;
+        ServerLevel world = source.getLevel();
         if (enabled != null) {
             dev.ringworld.world.RingBuildingSettings.get(world).setOutsideBuilding(enabled);
             for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) sendBuildingSettings(player);
@@ -82,16 +80,15 @@ public final class RingTerrainAtlasServer {
     }
 
     public static void sendBuildingSettings(ServerPlayer player) {
-        ServerLevel world = player.level().getServer().getLevel(Level.OVERWORLD);
-        if (world == null) return;
+        ServerLevel world = player.level().getLevel();
         var payload = new dev.ringworld.net.RingBuildingSettingsPayload(RingWorldSettings.get(world).layoutFingerprint(), dev.ringworld.world.RingBuildingSettings.get(world).outsideBuilding(), canControl(player));
         if (ServerPlayNetworking.canSend(player, dev.ringworld.net.RingBuildingSettingsPayload.TYPE))
             ServerPlayNetworking.send(player, payload);
     }
 
     public static void controlBuilding(ServerPlayer player, long fingerprint, boolean enabled) {
-        ServerLevel world = player.level().getServer().getLevel(Level.OVERWORLD);
-        if (world == null || player.level().dimension() != Level.OVERWORLD) return;
+        ServerLevel world = player.level();
+        if (!RingWorldApi.isRingWorld(world)) return;
         if (RingWorldSettings.get(world).layoutFingerprint() != fingerprint || !canControl(player)) {
             sendBuildingSettings(player);
             return;
@@ -101,11 +98,7 @@ public final class RingTerrainAtlasServer {
     }
 
     private static int setSkyBackdrop(CommandSourceStack source, String name) {
-        ServerLevel world = source.getServer().getLevel(Level.OVERWORLD);
-        if (world == null) {
-            source.sendFailure(Component.literal("RingWorld Overworld is unavailable"));
-            return 0;
-        }
+        ServerLevel world = source.getLevel();
         RingSkyProfile.Backdrop backdrop;
         try {
             backdrop = switch (name.toLowerCase()) {
@@ -125,11 +118,7 @@ public final class RingTerrainAtlasServer {
     }
 
     private static int reportDayCycle(CommandSourceStack source) {
-        ServerLevel world = source.getServer().getLevel(Level.OVERWORLD);
-        if (world == null) {
-            source.sendFailure(Component.literal("RingWorld Overworld is unavailable"));
-            return 0;
-        }
+        ServerLevel world = source.getLevel();
         RingSkyProfile.DayCycle cycle = RingSkySettings.get(world).profile().dayCycle();
         source.sendSuccess(() -> Component.literal("RingWorld day cycle is " + cycle.label() + ". Use /ringworld daycycle central|orbital to change it."), false);
         if (cycle == RingSkyProfile.DayCycle.ORBITAL) {
@@ -158,11 +147,7 @@ public final class RingTerrainAtlasServer {
      * Experiment 2026-11-22: central (fixed overhead star) or orbital (spinning ring, local time).
      */
     private static int setDayCycle(CommandSourceStack source, String name) {
-        ServerLevel world = source.getServer().getLevel(Level.OVERWORLD);
-        if (world == null) {
-            source.sendFailure(Component.literal("RingWorld Overworld is unavailable"));
-            return 0;
-        }
+        ServerLevel world = source.getLevel();
         RingSkyProfile.DayCycle cycle;
         try {
             cycle = RingSkyProfile.DayCycle.valueOf(name.toUpperCase());
@@ -177,11 +162,7 @@ public final class RingTerrainAtlasServer {
     }
 
     private static int setSunStyle(CommandSourceStack source, String name) {
-        ServerLevel world = source.getServer().getLevel(Level.OVERWORLD);
-        if (world == null) {
-            source.sendFailure(Component.literal("RingWorld Overworld is unavailable"));
-            return 0;
-        }
+        ServerLevel world = source.getLevel();
         RingSkyProfile.LightSource sunStyle;
         try {
             sunStyle = RingSkyProfile.LightSource.valueOf(name.toUpperCase());
@@ -233,8 +214,7 @@ public final class RingTerrainAtlasServer {
      * Sent after geometry acknowledgement, before the client asks for missing tiles.
      */
     public static void sendMetadata(ServerPlayer player) {
-        ServerLevel overworld = player.level().getServer().getLevel(Level.OVERWORLD);
-        if (overworld == null) return;
+        ServerLevel overworld = player.level();
         if (!ServerPlayNetworking.canSend(player, RingTerrainAtlasMetadataPayload.TYPE) || !ServerPlayNetworking.canSend(player, RingTerrainAtlasTilePayload.TYPE) || !ServerPlayNetworking.canSend(player, RingTerrainAtlasRevisionPayload.TYPE) || !ServerPlayNetworking.canSend(player, RingTerrainPreviewPayload.TYPE)) {
             player.connection.disconnect(Component.literal("RingWorld client terrain-atlas protocol is missing or out of date."));
             return;
@@ -327,8 +307,7 @@ public final class RingTerrainAtlasServer {
     }
 
     public static void requestTiles(ServerPlayer player, long worldHash, long clientRevision, boolean cacheComplete, long cacheFingerprint) {
-        ServerLevel overworld = player.level().getServer().getLevel(Level.OVERWORLD);
-        if (overworld == null) return;
+        ServerLevel overworld = player.level();
         RingTerrainAtlas atlas;
         try {
             atlas = RingAtlasPregenerationService.atlas(overworld);
@@ -349,7 +328,7 @@ public final class RingTerrainAtlasServer {
      */
     public static void requestPregenerationStatus(ServerPlayer player, long worldHash) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         RingTerrainAtlas atlas;
         try {
             atlas = RingAtlasPregenerationService.atlas(world);
@@ -366,7 +345,7 @@ public final class RingTerrainAtlasServer {
      */
     public static void controlPregeneration(ServerPlayer player, long worldHash, AtlasPregenerationAction action) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         RingTerrainAtlas atlas;
         try {
             atlas = RingAtlasPregenerationService.atlas(world);

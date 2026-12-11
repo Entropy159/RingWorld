@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingBlockCoordinates;
 import dev.ringworld.world.RingGeometry;
@@ -64,7 +65,7 @@ public abstract class MapItemSavedDataMixin {
      */
     @Inject(method = "addDecoration", at = @At("HEAD"))
     private void captureDecorationContext(Holder<MapDecorationType> type, LevelAccessor level, String key, double xPos, double zPos, double yRot, Component name, CallbackInfo ci) {
-        decorationGeometry = level instanceof ServerLevel world && world.dimension() == Level.OVERWORLD && dimension == Level.OVERWORLD ? RingWorldServer.geometryFor(world) : null;
+        decorationGeometry = level instanceof ServerLevel world && RingWorldApi.isRingWorld(world) && RingWorldApi.isRingWorld(world.getServer().getLevel(dimension)) ? RingWorldServer.geometryFor(world) : null;
         decorationCanonicalX = xPos;
     }
 
@@ -86,7 +87,7 @@ public abstract class MapItemSavedDataMixin {
      */
     @Redirect(method = "toggleBanner", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;getX()I"))
     private int nearestBannerGateX(BlockPos pos, LevelAccessor level, BlockPos requestedPos) {
-        if (!(level instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD || dimension != Level.OVERWORLD) {
+        if (!(level instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world) || !RingWorldApi.isRingWorld(world.getServer().getLevel(dimension))) {
             return pos.getX();
         }
         return RingBlockCoordinates.nearestImageBlockX(pos.getX(), centerX, RingWorldServer.geometryFor(world));
@@ -99,7 +100,7 @@ public abstract class MapItemSavedDataMixin {
      */
     @Inject(method = "tickCarriedBy", at = @At("TAIL"))
     private void alignStoredDecorationImages(Player player, ItemStack map, ItemFrame frame, CallbackInfo ci) {
-        if (storedDecorationImagesAligned || !(player.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD || dimension != Level.OVERWORLD)
+        if (storedDecorationImagesAligned || !(player.level() instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world) || !RingWorldApi.isRingWorld(world.getServer().getLevel(dimension)))
             return;
 
         for (MapBanner banner : bannerMarkers.values()) {

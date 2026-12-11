@@ -68,11 +68,7 @@ public final class RingWorldNetworking {
     }
 
     private static void sendSettings(ServerGamePacketListenerImpl handler) {
-        ServerLevel overworld = handler.player.level().getServer().getLevel(Level.OVERWORLD);
-        if (overworld == null) {
-            handler.disconnect(Component.literal("RingWorld could not load the authoritative Overworld settings."));
-            return;
-        }
+        ServerLevel overworld = handler.player.level();
         if (!ServerPlayNetworking.canSend(handler.player, RingSettingsPayload.TYPE)) {
             handler.disconnect(Component.literal("RingWorld client is missing or out of date. Install a matching RingWorld client version."));
             return;
@@ -87,12 +83,7 @@ public final class RingWorldNetworking {
     }
 
     private static void validateAcknowledgement(RingSettingsAckPayload payload, ServerGamePacketListenerImpl handler) {
-        ServerLevel overworld = handler.player.level().getServer().getLevel(Level.OVERWORLD);
-        if (overworld == null) {
-            HANDSHAKES.clear(handler.player.getUUID());
-            handler.disconnect(Component.literal("RingWorld could not validate the authoritative Overworld settings."));
-            return;
-        }
+        ServerLevel overworld = handler.player.level();
         RingWorldSettings settings = RingWorldSettings.get(overworld);
         if (!RingSettingsHandshake.accepts(settings, payload)) {
             HANDSHAKES.clear(handler.player.getUUID());

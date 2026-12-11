@@ -295,7 +295,7 @@ public final class RingAxis {
         if (level == null) return null;
         try {
             if (level instanceof ServerLevel serverLevel) {
-                return RingWorldServer.isRingWorld(serverLevel) ? RingWorldServer.geometryFor(serverLevel) : null;
+                return RingWorldApi.isRingWorld(serverLevel) ? RingWorldServer.geometryFor(serverLevel) : null;
             }
             Function<Level, RingGeometry> lookup = clientGeometry;
             return lookup == null ? null : lookup.apply(level);

@@ -1,8 +1,13 @@
 package dev.ringworld.api;
 
+import dev.ringworld.RingWorldMod;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingWorldSettings;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,8 +15,10 @@ import org.jetbrains.annotations.Nullable;
  * Stable, read-only entry point for mods that want to be ring-world aware.
  */
 public final class RingWorldApi {
-    public static boolean isRingWorld(ServerLevel world) {
-        return world.dimension() == ServerLevel.OVERWORLD;
+    public static final TagKey<DimensionType> RING_DIMENSION_TAG = TagKey.create(Registries.DIMENSION_TYPE, RingWorldMod.id("ring"));
+
+    public static boolean isRingWorld(Level world) {
+        return world != null && world.dimensionTypeRegistration().is(RING_DIMENSION_TAG);
     }
 
     @Nullable
@@ -22,7 +29,7 @@ public final class RingWorldApi {
     public static RingGeometry geometry(ServerLevel world) {
         RingWorldSettings settings = settings(world);
         if (settings == null) {
-            throw new IllegalArgumentException("World is not a RingWorld Overworld");
+            throw new IllegalArgumentException("World is not a RingWorld");
         }
         return settings.geometry();
     }

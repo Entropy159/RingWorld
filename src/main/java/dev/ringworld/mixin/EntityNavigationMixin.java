@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingBlockCoordinates;
 import dev.ringworld.world.RingNavigationAccess;
@@ -88,7 +89,7 @@ public abstract class EntityNavigationMixin implements RingNavigationAccess {
 
     @ModifyVariable(method = "createPath(Ljava/util/Set;IZIF)Lnet/minecraft/world/level/pathfinder/Path;", at = @At("HEAD"), argsOnly = true, name = "targets")
     private Set<BlockPos> nearestPathTargets(Set<BlockPos> targets) {
-        if (!(level instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD || targets.isEmpty())
+        if (!(level instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld) || targets.isEmpty())
             return targets;
 
         Set<BlockPos> projected = new LinkedHashSet<>(targets.size());

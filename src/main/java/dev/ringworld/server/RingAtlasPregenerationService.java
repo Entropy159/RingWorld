@@ -1,6 +1,7 @@
 package dev.ringworld.server;
 
 import dev.ringworld.RingWorldMod;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.world.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -9,7 +10,6 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -63,7 +63,7 @@ public final class RingAtlasPregenerationService {
      * a normal background writer is allowed to start.
      */
     public static void load(ServerLevel world) {
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         requireServerThread(world);
         RingWorldSettings settings = RingWorldSettings.get(world);
         RingGeometry geometry = settings.geometry();
@@ -255,7 +255,7 @@ public final class RingAtlasPregenerationService {
      * Queues one potentially surface-affecting block mutation without rescanning inline.
      */
     public static void blockChanged(ServerLevel world, BlockPos position) {
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         requireServerThread(world);
         WorldState state = WORLDS.get(world);
         if (state == null) return;
@@ -640,7 +640,7 @@ public final class RingAtlasPregenerationService {
     }
 
     private static void requireOverworld(ServerLevel world) {
-        if (world.dimension() != Level.OVERWORLD)
+        if (!RingWorldApi.isRingWorld(world))
             throw new IllegalArgumentException("atlas pregeneration is Overworld-only");
     }
 

@@ -1,10 +1,10 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
@@ -30,7 +30,7 @@ public abstract class ExplosionImplMixin {
     // or another mod's raycast implementation samples the entity.
     @ModifyVariable(method = "getSeenPercent", at = @At("HEAD"), argsOnly = true, name = "center")
     private static Vec3 periodicExposureCenter(Vec3 center, Vec3 originalCenter, Entity entity) {
-        if (!(entity.level() instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD)
+        if (!(entity.level() instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld))
             return center;
         RingGeometry geometry = RingWorldServer.geometryFor(serverWorld);
         double x = geometry.nearestImageX(center.x, entity.getX());
@@ -40,7 +40,7 @@ public abstract class ExplosionImplMixin {
     @Redirect(method = "hurtEntities()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getEyePosition()Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 periodicKnockbackOrigin(Entity entity) {
         Vec3 entityEye = entity.getEyePosition();
-        if (level.dimension() != Level.OVERWORLD) return entityEye;
+        if (!RingWorldApi.isRingWorld(level)) return entityEye;
         RingGeometry geometry = RingWorldServer.geometryFor(level);
         return new Vec3(geometry.nearestImageX(entityEye.x, center.x), entityEye.y, entityEye.z);
     }

@@ -3,6 +3,7 @@ package dev.ringworld.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.ringworld.api.RingAxis;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingPlayerMotion;
@@ -79,7 +80,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
     @ModifyVariable(method = "handlePlayerPositionChange", at = @At("HEAD"), argsOnly = true, name = "requestedX")
     private double projectPlayerMovement(double presentationX) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return presentationX;
+        if (!RingWorldApi.isRingWorld(world)) return presentationX;
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         double nearestX = geometry.nearestImageX(presentationX, player.getX());
         double canonicalTargetX = geometry.wrapX(nearestX);
@@ -132,7 +133,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
     @ModifyExpressionValue(method = "handlePlayerPositionChange", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;lengthSqr()D", ordinal = 0))
     private double widenRingMotionAllowance(double expectedSqr, @Local(argsOnly = true, name = "requestedX") double targetX, @Local(argsOnly = true, name = "requestedY") double targetY) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return expectedSqr;
+        if (!RingWorldApi.isRingWorld(world)) return expectedSqr;
         double k = Math.max(RingAxis.motionScale(world, player.getY()), RingAxis.motionScale(world, targetY));
         if (!(k > 1.0) || !RingPlayerMotion.mayScale(player)) return expectedSqr;
         // targetX was projected into the chart of firstGoodX at HEAD.
@@ -142,7 +143,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
     @Inject(method = "handlePlayerPositionChange", at = @At("TAIL"))
     private void foldPlayerAfterMovement(CallbackInfo ci) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         double shift = RingWorldServer.canonicalizeEntityPosition(player, RingWorldServer.geometryFor(world));
         if (shift == 0.0) return;
         // Vanilla's anti-cheat baselines must move to the same coordinate
@@ -166,7 +167,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
         double startY = moveStartY;
         moveStartY = Double.NaN;
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD || player.isPassenger() || player.isVehicle() || player.isSleeping() || player.isRemoved())
+        if (!RingWorldApi.isRingWorld(world) || player.isPassenger() || player.isVehicle() || player.isSleeping() || player.isRemoved())
             return;
         if (!RingPlayerMotion.climbsAtOrPastAxis(startY, player.getY(), RingAxis.axisY(world))) return;
         if (!RingPlayerMotion.flipCooldownElapsed(tickCount, lastAxisFlipTick, RingPlayerMotion.FLIP_COOLDOWN_TICKS))
@@ -182,7 +183,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
     private ServerboundMoveVehiclePacket projectVehicleMovement(ServerboundMoveVehiclePacket packet) {
         ServerLevel world = player.level();
         Entity vehicle = player.getRootVehicle();
-        if (world.dimension() != Level.OVERWORLD || vehicle == player) return packet;
+        if (!RingWorldApi.isRingWorld(world) || vehicle == player) return packet;
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         Vec3 position = packet.movingTo().position();
         double nearestX = geometry.nearestImageX(position.x, vehicle.getX());
@@ -194,7 +195,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
     private void foldVehicleAfterMovement(ServerboundMoveVehiclePacket packet, CallbackInfo ci) {
         ServerLevel world = player.level();
         Entity vehicle = player.getRootVehicle();
-        if (world.dimension() != Level.OVERWORLD || vehicle == player) return;
+        if (!RingWorldApi.isRingWorld(world) || vehicle == player) return;
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         double vehicleShift = RingWorldServer.canonicalizeEntityPosition(vehicle, geometry);
         if (vehicleShift != 0.0) {
@@ -227,7 +228,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
     @ModifyExpressionValue(method = "handleMoveVehicle", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;lengthSqr()D", ordinal = 0))
     private double widenRingVehicleMotionAllowance(double expectedSqr, @Local(argsOnly = true, name = "packet") ServerboundMoveVehiclePacket packet) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return expectedSqr;
+        if (!RingWorldApi.isRingWorld(world)) return expectedSqr;
         Entity vehicle = player.getRootVehicle();
         if (vehicle == player) return expectedSqr;
         Vec3 target = packet.movingTo().position();
@@ -251,7 +252,7 @@ public abstract class ServerPlayNetworkHandlerMixin implements RingPlayerMovemen
         double startY = vehicleMoveStartY;
         vehicleMoveStartY = Double.NaN;
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         Entity vehicle = player.getRootVehicle();
         if (vehicle == player || vehicle.isRemoved() || vehicle.getControllingPassenger() != player) return;
         if (!RingPlayerMotion.climbsAtOrPastAxis(startY, vehicle.getY(), RingAxis.axisY(world))) return;

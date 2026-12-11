@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingChunkLevelContext;
 import dev.ringworld.world.RingGeometry;
@@ -24,7 +25,7 @@ public abstract class ServerChunkManagerMixin {
     @ModifyVariable(method = {"getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;", "getChunkNow(II)Lnet/minecraft/world/level/chunk/LevelChunk;"}, at = @At("HEAD"), argsOnly = true, name = "x")
     private int canonicalChunkX(int chunkX) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
-        if (!(world instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD) {
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
             return chunkX;
         }
         RingGeometry geometry = RingWorldServer.geometryFor(serverWorld);
@@ -37,7 +38,7 @@ public abstract class ServerChunkManagerMixin {
     @ModifyVariable(method = "getVisibleChunkIfPresent", at = @At("HEAD"), argsOnly = true, name = "key")
     private long canonicalHolderLookup(long packedPos) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
-        if (!(world instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD) {
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
             return packedPos;
         }
         ChunkPos pos = ChunkPos.unpack(packedPos);
@@ -51,7 +52,7 @@ public abstract class ServerChunkManagerMixin {
     @ModifyVariable(method = {"addTicket(Lnet/minecraft/server/level/Ticket;Lnet/minecraft/world/level/ChunkPos;)V", "addTicketAndLoadWithRadius", "addTicketWithRadius(Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;I)V", "removeTicketWithRadius", "updateChunkForced"}, at = @At("HEAD"), argsOnly = true, name = "pos")
     private ChunkPos canonicalTicketPosition(ChunkPos pos) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
-        if (!(world instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD) {
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
             return pos;
         }
         RingGeometry geometry = RingWorldServer.geometryFor(serverWorld);
@@ -61,7 +62,7 @@ public abstract class ServerChunkManagerMixin {
     @Redirect(method = "runDistanceManagerUpdates", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/DistanceManager;runAllUpdates(Lnet/minecraft/server/level/ChunkMap;)Z"))
     private boolean updatePeriodicChunkGraph(DistanceManager manager, ChunkMap loadingManager) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
-        if (!(world instanceof ServerLevel serverWorld) || serverWorld.dimension() != Level.OVERWORLD) {
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
             return manager.runAllUpdates(loadingManager);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(serverWorld);

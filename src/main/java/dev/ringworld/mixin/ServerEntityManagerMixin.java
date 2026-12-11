@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingEntityManagerAccess;
 import dev.ringworld.world.RingGeometry;
@@ -98,7 +99,7 @@ public abstract class ServerEntityManagerMixin<T extends EntityAccess> implement
 
     @Redirect(method = "addEntity(Lnet/minecraft/world/level/entity/EntityAccess;Z)Z", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/SectionPos;asLong(Lnet/minecraft/core/BlockPos;)J"))
     private long canonicalInitialSection(BlockPos pos, T entity, boolean existing) {
-        if (!(entity instanceof Entity minecraftEntity) || !(minecraftEntity.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) {
+        if (!(entity instanceof Entity minecraftEntity) || !(minecraftEntity.level() instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world)) {
             return SectionPos.asLong(pos);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(world);

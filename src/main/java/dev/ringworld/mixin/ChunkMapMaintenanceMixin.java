@@ -1,6 +1,7 @@
 package dev.ringworld.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingChunkMaintenanceBudget;
 import dev.ringworld.server.RingChunkWorkContext;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
@@ -74,7 +75,7 @@ public abstract class ChunkMapMaintenanceMixin {
 
     @Inject(method = "saveAllChunks", at = @At("HEAD"), cancellable = true)
     private void queueAutosave(boolean flushStorage, CallbackInfo ci) {
-        if (flushStorage || !RingChunkWorkContext.periodicSave() || level.dimension() != Level.OVERWORLD) return;
+        if (flushStorage || !RingChunkWorkContext.periodicSave() || !RingWorldApi.isRingWorld(level)) return;
         if (saveKeys == null) {
             // Coordinates only: no retained holder/chunk graph and no worker reads of live chunks.
             saveKeys = visibleChunkMap.keySet().toLongArray();
@@ -103,7 +104,7 @@ public abstract class ChunkMapMaintenanceMixin {
     private void begin(BooleanSupplier haveTime, CallbackInfo ci) {
         // Also clear an interrupted ordinary tick before the shutdown drain starts.
         ordinaryTick = false;
-        if (level.dimension() != Level.OVERWORLD || level.getServer().isCurrentlySaving()) return;
+        if (!RingWorldApi.isRingWorld(level) || level.getServer().isCurrentlySaving()) return;
         ordinaryTick = true;
         start = System.nanoTime();
         tasks = 0;

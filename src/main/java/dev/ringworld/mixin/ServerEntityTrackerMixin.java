@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingChunkFilter;
 import dev.ringworld.world.RingGeometry;
@@ -33,7 +34,7 @@ public abstract class ServerEntityTrackerMixin {
     @Redirect(method = "updatePlayer(Lnet/minecraft/server/level/ServerPlayer;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;subtract(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 periodicTrackingDelta(Vec3 playerPosition, Vec3 entityPosition, ServerPlayer player) {
         ServerLevel world = player.level();
-        if (world.dimension() != Level.OVERWORLD) return playerPosition.subtract(entityPosition);
+        if (!RingWorldApi.isRingWorld(world)) return playerPosition.subtract(entityPosition);
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         return new Vec3(geometry.shortestCircumferenceDelta(entityPosition.x, playerPosition.x), playerPosition.y - entityPosition.y, playerPosition.z - entityPosition.z);
     }
@@ -55,7 +56,7 @@ public abstract class ServerEntityTrackerMixin {
     private boolean preservePairingDuringCanonicalFold(ChunkMap chunkMap, ServerPlayer player, int chunkX, int chunkZ) {
         boolean vanillaChunkTracked = chunkMap.isChunkTracked(player, chunkX, chunkZ);
         ServerLevel world = player.level();
-        if (vanillaChunkTracked || world.dimension() != Level.OVERWORLD) {
+        if (vanillaChunkTracked || !RingWorldApi.isRingWorld(world)) {
             return vanillaChunkTracked;
         }
 

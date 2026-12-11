@@ -14,20 +14,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ClientClockManager.ClientClockInstance.class)
 public abstract class ClientClockInstanceMixin implements RingLocalClock.Marked {
     @Unique
-    private boolean overworld;
+    private boolean isRing;
 
     @Override
     public void ringworld$markRing() {
-        overworld = true;
+        isRing = true;
     }
 
     @Override
     public boolean ringworld$isRing() {
-        return overworld;
+        return isRing;
     }
 
     @Inject(method = "totalTicks", at = @At("RETURN"), cancellable = true)
     private void localTime(CallbackInfoReturnable<Long> cir) {
-        if (overworld) cir.setReturnValue(RingLocalClock.adjust(cir.getReturnValueJ()));
+        if (isRing) cir.setReturnValue(RingLocalClock.adjust(cir.getReturnValueJ()));
     }
 }

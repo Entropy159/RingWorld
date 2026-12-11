@@ -2,6 +2,7 @@ package dev.ringworld.client;
 
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.api.RingAxis;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.net.RingBuildingSettingsPayload;
 import dev.ringworld.net.RingTerrainAtlasMetadataPayload;
 import dev.ringworld.net.RingTerrainPreviewPayload;
@@ -9,7 +10,6 @@ import dev.ringworld.world.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -152,7 +152,7 @@ public final class ClientRingState {
 
     @Nullable
     public static RingGeometry geometry(@Nullable ClientLevel world) {
-        return geometry != null && world != null && world.dimension() == Level.OVERWORLD ? geometry : null;
+        return geometry != null && RingWorldApi.isRingWorld(world) ? geometry : null;
     }
 
     public static int wallHeightBlocks() {

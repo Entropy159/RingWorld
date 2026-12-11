@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingBlockCoordinates;
 import net.minecraft.core.BlockPos;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class GameEventListenerRegistryMixin {
     @Redirect(method = "getPostableListenerPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;distSqr(Lnet/minecraft/core/Vec3i;)D"))
     private static double listenerDistance(BlockPos listenerPos, Vec3i sourcePos, ServerLevel level, Vec3 source, GameEventListener listener) {
-        if (level.dimension() != Level.OVERWORLD) return listenerPos.distSqr(sourcePos);
+        if (!RingWorldApi.isRingWorld(level)) return listenerPos.distSqr(sourcePos);
         BlockPos nearby = RingBlockCoordinates.nearestImageBlockPos(BlockPos.containing(source), listenerPos.getX(), RingWorldServer.geometryFor(level));
         return listenerPos.distSqr(nearby);
     }

@@ -1,6 +1,7 @@
 package dev.ringworld.mixin;
 
 import com.mojang.datafixers.util.Pair;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingMonumentResolution;
@@ -38,7 +39,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ChunkGeneratorLocateMixin {
     @Inject(method = "findNearestMapStructure", at = @At("RETURN"), cancellable = true)
     private void nearestPeriodicStructureImage(ServerLevel world, HolderSet<Structure> structures, BlockPos origin, int searchRadius, boolean skipKnownStructures, CallbackInfoReturnable<Pair<BlockPos, Holder<Structure>>> cir) {
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
 
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         Pair<BlockPos, Holder<Structure>> result = cir.getReturnValue();

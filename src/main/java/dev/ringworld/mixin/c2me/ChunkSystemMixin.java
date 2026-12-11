@@ -2,6 +2,7 @@ package dev.ringworld.mixin.c2me;
 
 //? if c2me {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.C2meRingPeriod;
 import dev.ringworld.server.RingWorldServer;
 import net.minecraft.server.level.ChunkMap;
@@ -34,7 +35,7 @@ public abstract class ChunkSystemMixin implements C2meRingPeriod {
     private void bindWorld(long pos, int level, CallbackInfoReturnable<?> ci) {
         if (ringworld$period() != 0) return;
         var world = ((ChunkMapLevelAccessor) tacs).ringworld$level();
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         int period = RingWorldServer.geometryFor(world).circumferenceChunks();
         lockManager.ringworld$setPeriod(period);
         ringworld$setPeriod(period);

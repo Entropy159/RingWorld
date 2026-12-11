@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingRaidSupport;
@@ -39,7 +40,7 @@ public abstract class RaiderMoveThroughVillageGoalMixin {
 
     @Redirect(method = "hasSuitablePoi", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/village/poi/PoiManager;getRandom(Ljava/util/function/Predicate;Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/village/poi/PoiManager$Occupancy;Lnet/minecraft/core/BlockPos;ILnet/minecraft/util/RandomSource;)Ljava/util/Optional;"))
     private Optional<BlockPos> randomPeriodicPoi(PoiManager manager, Predicate<Holder<PoiType>> predicate, Predicate<BlockPos> notVisited, PoiManager.Occupancy occupancy, BlockPos origin, int radius, RandomSource random) {
-        if (!(raider.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
+        if (!(raider.level() instanceof ServerLevel level) || !RingWorldApi.isRingWorld(level)) {
             return manager.getRandom(predicate, notVisited, occupancy, origin, radius, random);
         }
 
@@ -70,7 +71,7 @@ public abstract class RaiderMoveThroughVillageGoalMixin {
 
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/util/DefaultRandomPos;getPosTowards(Lnet/minecraft/world/entity/PathfinderMob;IILnet/minecraft/world/phys/Vec3;D)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 nearestPoiDirection(PathfinderMob pathfinder, int horizontalDistance, int verticalDistance, Vec3 poi, double maxXzRadiansFromDirection) {
-        if (!(raider.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
+        if (!(raider.level() instanceof ServerLevel level) || !RingWorldApi.isRingWorld(level)) {
             return DefaultRandomPos.getPosTowards(pathfinder, horizontalDistance, verticalDistance, poi, maxXzRadiansFromDirection);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(level);
@@ -80,7 +81,7 @@ public abstract class RaiderMoveThroughVillageGoalMixin {
 
     @Unique
     private boolean closerToPoi(BlockPos poi, Position position, double distance) {
-        if (!(raider.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
+        if (!(raider.level() instanceof ServerLevel level) || !RingWorldApi.isRingWorld(level)) {
             return poi.closerToCenterThan(position, distance);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(level);

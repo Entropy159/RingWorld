@@ -1,12 +1,12 @@
 package dev.ringworld.server;
 
 import dev.ringworld.RingWorldMod;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.world.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,16 +23,12 @@ import java.util.Set;
 public final class RingWorldServer {
     private static final Map<ServerLevel, RingGeometry> WORLD_GEOMETRY = new IdentityHashMap<>();
 
-    public static boolean isRingWorld(ServerLevel world) {
-        return world.dimension() == Level.OVERWORLD;
-    }
-
     /**
      * Clears loader-neutral state after a platform level-unload callback.
      */
     public static void onLevelUnloaded(ServerLevel world) {
         WORLD_GEOMETRY.remove(world);
-        if (isRingWorld(world)) {
+        if (RingWorldApi.isRingWorld(world)) {
             RingNoiseCoordinates.clearCache();
             RingRiverCourse.clearCache();
         }
@@ -52,7 +48,7 @@ public final class RingWorldServer {
      */
     @Nullable
     public static RingGeometry attachWorldGeometry(ServerLevel world) {
-        if (!isRingWorld(world)) return null;
+        if (!RingWorldApi.isRingWorld(world)) return null;
         RingWorldSettings settings = RingWorldSettings.get(world);
         RingGeometry geometry = settings.geometry();
         WORLD_GEOMETRY.put(world, geometry);
@@ -122,7 +118,7 @@ public final class RingWorldServer {
     }
 
     public static void tickRingWorld(ServerLevel world) {
-        if (!isRingWorld(world)) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         RingGeometry geometry = geometryFor(world);
         // The server owns exactly one circumference plane. Clients may keep a
         // nearby presentation image for smooth seam rendering, but no entity
@@ -139,7 +135,7 @@ public final class RingWorldServer {
      * @return the X shift applied to the entity
      */
     public static double canonicalizeEntityPosition(Entity entity, RingGeometry geometry) {
-        if (!(entity.level() instanceof ServerLevel world) || !isRingWorld(world)) return 0.0;
+        if (!(entity.level() instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world)) return 0.0;
         double sourceX = entity.getX();
         double canonicalX = geometry.wrapX(sourceX);
         if (canonicalX == sourceX) return 0.0;
@@ -163,7 +159,7 @@ public final class RingWorldServer {
      */
     public static void rescueEmbeddedPlayer(ServerPlayer player) {
         ServerLevel world = player.level();
-        if (!isRingWorld(world)) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
         RingWorldSettings settings = RingWorldSettings.get(world);
         RingWorldMod.LOGGER.info("[diagnostic] joined ring world at x={}, y={}, z={}; width={}, circumference={}, seed={}, format={}", player.getX(), player.getY(), player.getZ(), settings.widthBlocks(), settings.circumferenceBlocks(), settings.generatorSeed(), settings.formatVersion());
         if (world.noCollision(player)) return;

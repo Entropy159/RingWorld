@@ -1,12 +1,12 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingTopology;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.util.ClassInstanceMultiMap;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -61,7 +61,7 @@ public abstract class EntityTrackingSectionMixin<T extends EntityAccess> {
     @Unique
     private RingTopology topology() {
         for (T entity : storage) {
-            if (entity instanceof Entity minecraftEntity && minecraftEntity.level() instanceof ServerLevel world && world.dimension() == Level.OVERWORLD) {
+            if (entity instanceof Entity minecraftEntity && minecraftEntity.level() instanceof ServerLevel world && RingWorldApi.isRingWorld(world)) {
                 return new RingTopology(RingWorldServer.geometryFor(world));
             }
             break;

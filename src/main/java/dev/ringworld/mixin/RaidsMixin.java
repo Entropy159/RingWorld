@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingRaidSupport;
@@ -33,7 +34,7 @@ public abstract class RaidsMixin {
     @Redirect(method = "createOrExtendRaid", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/village/poi/PoiManager;getInRange(Ljava/util/function/Predicate;Lnet/minecraft/core/BlockPos;ILnet/minecraft/world/entity/ai/village/poi/PoiManager$Occupancy;)Ljava/util/stream/Stream;"))
     private Stream<PoiRecord> periodicVillagePois(PoiManager poiManager, Predicate<Holder<PoiType>> typePredicate, BlockPos raidPosition, int range, PoiManager.Occupancy occupancy, ServerPlayer player, BlockPos triggerPosition) {
         ServerLevel level = player.level();
-        if (level.dimension() != Level.OVERWORLD) {
+        if (!RingWorldApi.isRingWorld(level)) {
             return poiManager.getInRange(typePredicate, raidPosition, range, occupancy);
         }
 
@@ -61,7 +62,7 @@ public abstract class RaidsMixin {
 
     @Redirect(method = "createOrExtendRaid", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/raid/Raids;getOrCreateRaid(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/entity/raid/Raid;"))
     private Raid canonicalRaidCentre(Raids raids, ServerLevel level, BlockPos center) {
-        if (level.dimension() != Level.OVERWORLD) {
+        if (!RingWorldApi.isRingWorld(level)) {
             return invokeGetOrCreateRaid(level, center);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(level);

@@ -3,6 +3,7 @@ package dev.ringworld.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingServerOrbital;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
@@ -33,7 +34,7 @@ public abstract class OrbitalServerLevelMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     private void refreshOrbital(BooleanSupplier hasTimeLeft, CallbackInfo ci) {
         ServerLevel level = (ServerLevel) (Object) this;
-        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) RingServerOrbital.refresh(level);
+        if (RingWorldApi.isRingWorld(level)) RingServerOrbital.refresh(level);
     }
 
     /**

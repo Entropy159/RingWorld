@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingRaidSupport;
@@ -8,7 +9,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.raid.Raid;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -32,7 +32,7 @@ public abstract class RaidMixin {
 
     @Redirect(method = {"tick", "updateRaiders", "findRandomSpawnPos"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;isVillage(Lnet/minecraft/core/BlockPos;)Z"))
     private boolean periodicVillage(ServerLevel world, BlockPos pos) {
-        if (world.dimension() != Level.OVERWORLD) return world.isVillage(pos);
+        if (!RingWorldApi.isRingWorld(world)) return world.isVillage(pos);
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         for (int imageX : RingRaidSupport.periodicQueryXs(geometry, pos.getX())) {
             if (world.isVillage(new BlockPos(imageX, pos.getY(), pos.getZ()))) return true;
@@ -42,7 +42,7 @@ public abstract class RaidMixin {
 
     @Inject(method = "moveRaidCenterToNearbyVillageSection", at = @At("HEAD"), cancellable = true)
     private void moveCenterPeriodically(ServerLevel world, CallbackInfo ci) {
-        if (world.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(world)) return;
 
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         Map<Long, SectionPos> canonicalSections = new LinkedHashMap<>();
@@ -69,19 +69,20 @@ public abstract class RaidMixin {
 
     @Redirect(method = "updateRaiders", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;distSqr(Lnet/minecraft/core/Vec3i;)D"))
     private double periodicRaiderDistance(BlockPos raidCenter, Vec3i raiderPos, ServerLevel world) {
-        if (world.dimension() != Level.OVERWORLD) return raidCenter.distSqr(raiderPos);
+        if (!RingWorldApi.isRingWorld(world)) return raidCenter.distSqr(raiderPos);
         return RingRaidSupport.periodicDistanceSquared(RingWorldServer.geometryFor(world), raidCenter.getX(), raidCenter.getY(), raidCenter.getZ(), raiderPos.getX(), raiderPos.getY(), raiderPos.getZ());
     }
 
     @Redirect(method = "findRandomSpawnPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"))
     private int canonicalSpawnHeight(ServerLevel world, Heightmap.Types type, int blockX, int blockZ) {
-        if (world.dimension() != Level.OVERWORLD) return world.getHeight(type, blockX, blockZ);
+        if (!RingWorldApi.isRingWorld(world)) return world.getHeight(type, blockX, blockZ);
         return world.getHeight(type, RingWorldServer.geometryFor(world).wrapBlockX(blockX), blockZ);
     }
 
+    @SuppressWarnings("deprecation")
     @Redirect(method = "findRandomSpawnPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;hasChunksAt(IIII)Z"))
     private boolean canonicalSpawnChunks(ServerLevel world, int minBlockX, int minBlockZ, int maxBlockX, int maxBlockZ) {
-        if (world.dimension() != Level.OVERWORLD) {
+        if (!RingWorldApi.isRingWorld(world)) {
             return world.hasChunksAt(minBlockX, minBlockZ, maxBlockX, maxBlockZ);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(world);
@@ -94,7 +95,7 @@ public abstract class RaidMixin {
     @Inject(method = "findRandomSpawnPos", at = @At("RETURN"), cancellable = true)
     private void canonicalSpawnResult(ServerLevel world, int attempts, CallbackInfoReturnable<BlockPos> cir) {
         BlockPos result = cir.getReturnValue();
-        if (result == null || world.dimension() != Level.OVERWORLD) return;
+        if (result == null || !RingWorldApi.isRingWorld(world)) return;
         cir.setReturnValue(canonical(RingWorldServer.geometryFor(world), result));
     }
 

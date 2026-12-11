@@ -1,6 +1,7 @@
 package dev.ringworld.mixin;
 
 import com.google.common.collect.Lists;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingTopology;
 import net.minecraft.server.level.ServerLevel;
@@ -61,7 +62,7 @@ public abstract class WorldEntityLookupMixin {
 
     @Unique
     private RingTopology topologyFor(AABB box) {
-        if (!((Object) this instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) return null;
+        if (!((Object) this instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world)) return null;
         var geometry = RingWorldServer.geometryFor(world);
         if (!RingTopology.needsEntityImages(box, geometry)) return null;
         return new RingTopology(geometry);

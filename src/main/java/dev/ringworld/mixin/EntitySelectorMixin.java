@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingTopology;
 import net.minecraft.commands.arguments.selector.EntitySelector;
@@ -17,7 +18,7 @@ public abstract class EntitySelectorMixin {
     @Redirect(method = "lambda$getPredicate$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/AABB;intersects(Lnet/minecraft/world/phys/AABB;)Z"))
     private static boolean selectorIntersects(AABB query, AABB bounds, AABB selector, Entity entity) {
         if (query.intersects(bounds)) return true;
-        if (!(entity.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) return false;
+        if (!(entity.level() instanceof ServerLevel world) || !RingWorldApi.isRingWorld(world)) return false;
         var geometry = RingWorldServer.geometryFor(world);
         return RingTopology.needsEntityImages(query, geometry) && query.intersects(new RingTopology(geometry).projectBoxNear(bounds, query.getCenter().x));
     }

@@ -1,5 +1,6 @@
 package dev.ringworld.server;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.world.RingGeometry;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,7 +18,7 @@ public final class RingLocatorBar {
      * Ring geometry for a level whose X axis wraps, or null for vanilla behaviour.
      */
     public static RingGeometry geometry(Level level) {
-        return level instanceof ServerLevel server && level.dimension() == Level.OVERWORLD ? RingWorldServer.geometryFor(server) : null;
+        return level instanceof ServerLevel server && RingWorldApi.isRingWorld(level) ? RingWorldServer.geometryFor(server) : null;
     }
 
     public static double distanceSquared(RingGeometry geometry, LivingEntity source, ServerPlayer receiver) {

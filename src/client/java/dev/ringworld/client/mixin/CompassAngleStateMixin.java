@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.item.properties.numeric.CompassAngleState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.entity.ItemOwner;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -23,7 +22,7 @@ public abstract class CompassAngleStateMixin {
     private static boolean periodicTargetValidity(ItemOwner owner, GlobalPos target) {
         if (target == null || target.dimension() != owner.level().dimension()) return false;
         RingGeometry geometry = ClientRingState.geometry();
-        if (geometry == null || owner.level().dimension() != Level.OVERWORLD) {
+        if (geometry == null) {
             return !(target.pos().distToCenterSqr(owner.position()) < 1.0E-5F);
         }
         Vec3 targetPosition = Vec3.atCenterOf(target.pos());
@@ -34,7 +33,7 @@ public abstract class CompassAngleStateMixin {
     @Redirect(method = "getRotationTowardsCompassTarget", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/item/properties/numeric/CompassAngleState;getAngleFromEntityToPos(Lnet/minecraft/world/entity/ItemOwner;Lnet/minecraft/core/BlockPos;)D"))
     private static double nearestCompassTarget(ItemOwner owner, BlockPos target) {
         RingGeometry geometry = ClientRingState.geometry();
-        if (geometry == null || owner.level().dimension() != Level.OVERWORLD) {
+        if (geometry == null) {
             return vanillaAngle(owner, target);
         }
         Vec3 ownerPosition = owner.position();

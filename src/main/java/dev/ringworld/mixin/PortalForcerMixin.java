@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingPortalDestinationBounds;
@@ -42,7 +43,7 @@ public abstract class PortalForcerMixin {
      */
     @Inject(method = "findClosestPortalPosition", at = @At("HEAD"), cancellable = true)
     private void findPeriodicPortal(BlockPos approximateExitPos, boolean toNether, WorldBorder worldBorder, CallbackInfoReturnable<Optional<BlockPos>> cir) {
-        if (level.dimension() != Level.OVERWORLD) return;
+        if (!RingWorldApi.isRingWorld(level)) return;
         RingGeometry geometry = RingWorldServer.geometryFor(level);
         int rimThickness = RingWorldSettings.get(level).wallStyle().thicknessBlocks();
         BlockPos anchor = RingPortalDestinationBounds.existingPortalAnchor(geometry, approximateExitPos, rimThickness);
@@ -63,7 +64,7 @@ public abstract class PortalForcerMixin {
      */
     @ModifyVariable(method = "createPortal", at = @At("HEAD"), argsOnly = true, name = "origin")
     private BlockPos normalizePortalCreationAnchor(BlockPos origin) {
-        if (level.dimension() != Level.OVERWORLD) return origin;
+        if (!RingWorldApi.isRingWorld(level)) return origin;
         return RingPortalDestinationBounds.normalizeSearchAnchor(RingWorldServer.geometryFor(level), origin, RingWorldSettings.get(level).wallStyle().thicknessBlocks());
     }
 }

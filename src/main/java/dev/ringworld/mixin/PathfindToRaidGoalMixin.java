@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingRaidSupport;
@@ -28,7 +29,7 @@ public abstract class PathfindToRaidGoalMixin {
 
     @Redirect(method = {"canUse", "canContinueToUse"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;isVillage(Lnet/minecraft/core/BlockPos;)Z"))
     private boolean periodicVillageProximity(ServerLevel level, BlockPos pos) {
-        if (level.dimension() != Level.OVERWORLD) return level.isVillage(pos);
+        if (!RingWorldApi.isRingWorld(level)) return level.isVillage(pos);
         RingGeometry geometry = RingWorldServer.geometryFor(level);
         for (int imageX : RingRaidSupport.periodicQueryXs(geometry, pos.getX())) {
             if (level.isVillage(new BlockPos(imageX, pos.getY(), pos.getZ()))) return true;
@@ -38,7 +39,7 @@ public abstract class PathfindToRaidGoalMixin {
 
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/util/DefaultRandomPos;getPosTowards(Lnet/minecraft/world/entity/PathfinderMob;IILnet/minecraft/world/phys/Vec3;D)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 nearestRaidDirection(PathfinderMob pathfinder, int horizontalDistance, int verticalDistance, Vec3 raidCenter, double maxXzRadiansFromDirection) {
-        if (!(mob.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
+        if (!(mob.level() instanceof ServerLevel level) || !RingWorldApi.isRingWorld(level)) {
             return DefaultRandomPos.getPosTowards(pathfinder, horizontalDistance, verticalDistance, raidCenter, maxXzRadiansFromDirection);
         }
         RingGeometry geometry = RingWorldServer.geometryFor(level);

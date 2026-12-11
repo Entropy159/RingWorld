@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -25,7 +26,7 @@ public abstract class GameEventDispatcherMixin {
     // Both immediate and distance-ordered delivery need the same nearby source for travel and occlusion.
     @ModifyVariable(method = "lambda$post$0", at = @At("HEAD"), argsOnly = true, name = "position")
     private Vec3 nearbySource(Vec3 source, List<GameEvent.ListenerInfo> queued, Holder<GameEvent> event, Vec3 original, GameEvent.Context context, GameEventListener listener, Vec3 listenerPos) {
-        if (level.dimension() != Level.OVERWORLD) return source;
+        if (!RingWorldApi.isRingWorld(level)) return source;
         double x = RingWorldServer.geometryFor(level).nearestImageX(source.x, listenerPos.x);
         return x == source.x ? source : new Vec3(x, source.y, source.z);
     }

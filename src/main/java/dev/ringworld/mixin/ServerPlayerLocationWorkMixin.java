@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.advancements.triggers.PlayerTrigger;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +22,7 @@ public abstract class ServerPlayerLocationWorkMixin {
 
     @Redirect(method = "doTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/advancements/triggers/PlayerTrigger;trigger(Lnet/minecraft/server/level/ServerPlayer;)V"))
     private void locationAfterTickets(PlayerTrigger trigger, ServerPlayer player) {
-        if (trigger == CriteriaTriggers.LOCATION && player.level().dimension() == Level.OVERWORLD) {
+        if (trigger == CriteriaTriggers.LOCATION && RingWorldApi.isRingWorld(player.level())) {
             long chunk = player.chunkPosition().pack();
             boolean moved = lastLocationChunk != chunk;
             lastLocationChunk = chunk;

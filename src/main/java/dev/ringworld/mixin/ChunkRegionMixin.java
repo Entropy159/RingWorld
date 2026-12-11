@@ -1,5 +1,6 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.world.RingChunkCoordinates;
 import dev.ringworld.world.RingGeometry;
@@ -9,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.ticks.WorldGenTickAccess;
 import org.spongepowered.asm.mixin.Final;
@@ -45,7 +45,7 @@ public abstract class ChunkRegionMixin {
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void attachGenerationSchedulers(CallbackInfo ci) {
-        RingGeometry geometry = level.dimension() == Level.OVERWORLD ? RingWorldServer.geometryFor(level) : null;
+        RingGeometry geometry = RingWorldApi.isRingWorld(level) ? RingWorldServer.geometryFor(level) : null;
         this.geometry = geometry;
         if (geometry == null) return;
         ((RingTickSchedulerAccess) blockTicks).ringworld$setGeometry(geometry);
@@ -54,7 +54,7 @@ public abstract class ChunkRegionMixin {
 
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/StaticCache2D;map(Lnet/minecraft/util/StaticCache2D$MappingFunction;)Lnet/minecraft/util/StaticCache2D;"))
     private StaticCache2D<ChunkAccess> mapPeriodicGenerationCache(net.minecraft.util.StaticCache2D<net.minecraft.server.level.GenerationChunkHolder> cache, net.minecraft.util.StaticCache2D.MappingFunction<net.minecraft.server.level.GenerationChunkHolder, ChunkAccess> mapping, ServerLevel world, net.minecraft.util.StaticCache2D<net.minecraft.server.level.GenerationChunkHolder> originalCache, net.minecraft.world.level.chunk.status.ChunkStep step, ChunkAccess centralChunk) {
-        if (world.dimension() != Level.OVERWORLD) return cache.map(mapping);
+        if (!RingWorldApi.isRingWorld(world)) return cache.map(mapping);
         RingGeometry geometry = RingWorldServer.geometryFor(world);
         return cache.map((holder, x, z) -> mapping.apply(holder, RingChunkCoordinates.nearestImageChunkX(x, centralChunk.getPos().x(), geometry), z));
     }

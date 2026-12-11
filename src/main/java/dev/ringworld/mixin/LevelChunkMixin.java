@@ -1,6 +1,7 @@
 package dev.ringworld.mixin;
 
 import dev.ringworld.RingWorldMod;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingBlockEntityLoadContext;
 import dev.ringworld.server.RingBlockEntityOwnership;
 import dev.ringworld.server.RingWorldServer;
@@ -62,7 +63,7 @@ public abstract class LevelChunkMixin {
 
     @Redirect(method = "runPostLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;run(Lnet/minecraft/world/level/chunk/LevelChunk;)V"))
     private void preserveSavedAliasesDuringPostLoad(LevelChunk.PostLoadProcessor processor, LevelChunk chunk) {
-        if (level instanceof ServerLevel serverLevel && serverLevel.dimension() == Level.OVERWORLD) {
+        if (level instanceof ServerLevel serverLevel && !RingWorldApi.isRingWorld(serverLevel)) {
             RingGeometry geometry = RingWorldServer.geometryFor(serverLevel);
             RingBlockEntityLoadContext.withGeometry(geometry, () -> processor.run(chunk));
             RingBlockEntityOwnership.reconcileLoadedAliases(chunk, geometry);
@@ -109,7 +110,7 @@ public abstract class LevelChunkMixin {
 
     @Unique
     private BlockPos canonical(BlockPos position) {
-        if (!(level instanceof ServerLevel serverLevel) || serverLevel.dimension() != Level.OVERWORLD) {
+        if (!(level instanceof ServerLevel serverLevel) || !RingWorldApi.isRingWorld(serverLevel)) {
             return position;
         }
         RingGeometry geometry = RingWorldServer.geometryFor(serverLevel);

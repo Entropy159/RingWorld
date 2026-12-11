@@ -2,6 +2,7 @@ package dev.ringworld;
 
 import dev.kikugie.fletching_table.fabric.Entrypoint;
 import dev.ringworld.api.RingCompatibilityContract;
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.net.RingWorldNetworking;
 import dev.ringworld.server.RingTerrainAtlasServer;
 import dev.ringworld.server.RingWorldServer;
@@ -33,15 +34,15 @@ public class RingWorldMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> RingTerrainAtlasServer.registerCommands(dispatcher));
         ServerTickEvents.END_LEVEL_TICK.register(world -> {
             RingWorldServer.tickRingWorld(world);
-            if (RingWorldServer.isRingWorld(world)) RingTerrainAtlasServer.tick(world);
+            if (RingWorldApi.isRingWorld(world)) RingTerrainAtlasServer.tick(world);
         });
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> {
-            if (!RingWorldServer.isRingWorld(world)) return;
+            if (!RingWorldApi.isRingWorld(world)) return;
             RingTerrainAtlasServer.captureLoadedChunk(world, chunk);
         });
         ServerLevelEvents.LOAD.register((server, world) -> {
             RingWorldServer.attachWorldGeometry(world);
-            if (RingWorldServer.isRingWorld(world)) {
+            if (RingWorldApi.isRingWorld(world)) {
                 RingTerrainAtlasServer.load(world);
             }
         });
