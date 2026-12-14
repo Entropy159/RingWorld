@@ -1,7 +1,6 @@
 package dev.ringworld.server.atlas;
 
 import dev.ringworld.RingWorldMod;
-import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.net.*;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingTerrainPreview;
@@ -150,7 +149,7 @@ public final class RingTerrainAtlasServer {
             job.cancel();
             return;
         }
-        if (current.worldHash() != sourceAtlas.worldHash() || current.isComplete()) {
+        if (current.worldHash() != sourceAtlas.worldHash()) {
             job.cancel();
             return;
         }
@@ -184,23 +183,6 @@ public final class RingTerrainAtlasServer {
         if (!exactCompleteCache) {
             RingWorldMod.LOGGER.info("Streaming {} populated RingWorld terrain atlas tiles to {}", stream.initialTiles.cardinality(), player.getName().getString());
         }
-    }
-
-    /**
-     * Starts observing status; the request is ignored outside the loaded RingWorld Overworld.
-     */
-    public static void requestPregenerationStatus(ServerPlayer player, long worldHash) {
-        ServerLevel world = player.level();
-        if (!RingWorldApi.isRingWorld(world)) return;
-        RingTerrainAtlas atlas;
-        try {
-            atlas = RingAtlasPregenerationService.atlas(world);
-        } catch (IllegalStateException ignored) {
-            return;
-        }
-        if (atlas.worldHash() != worldHash) return;
-        PROGRESS_OBSERVERS.put(player.getUUID(), new ProgressObserver(world));
-        sendPregenerationStatus(player, world, Optional.empty());
     }
 
     /**

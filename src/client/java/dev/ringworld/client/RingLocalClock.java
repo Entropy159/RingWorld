@@ -51,7 +51,7 @@ public final class RingLocalClock {
         Camera camera = client.gameRenderer.mainCamera();
         long offset = RingOrbitalDay.longitudeOffsetTicks(config.geometry(), camera.position().x);
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        double world_ = Math.floorMod(world.getOverworldClockTime() + offset, RingOrbitalDay.DAY_TICKS) + partial;
+        double world_ = Math.floorMod(world.getDefaultClockTime() + offset, RingOrbitalDay.DAY_TICKS) + partial;
         return matrix.m20((float) (world_ / RingOrbitalDay.DAY_TICKS)).m21(1.0F).m22((float) Math.cos(config.skySettings().sunAngleZ()));
     }
 

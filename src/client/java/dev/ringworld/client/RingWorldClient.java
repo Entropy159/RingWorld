@@ -58,11 +58,25 @@ public final class RingWorldClient implements ClientModInitializer {
                 }
                 return;
             }
-            ClientPlayNetworking.send(new RingTerrainAtlasRequestPayload(payload.dimension(), payload.worldHash(), ClientRingState.terrainAtlasDurableRevision(), cacheComplete, payload.contentFingerprint()));
+            if (RingWorldClientConfig.get().fullAtlas()) {
+                ClientPlayNetworking.send(new RingTerrainAtlasRequestPayload(payload.dimension(), payload.worldHash(), ClientRingState.terrainAtlasDurableRevision(), cacheComplete, payload.contentFingerprint()));
+            }
         })));
-        ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasTilePayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.applyTerrainAtlasTile(payload.worldHash(), payload.tileX(), payload.tileZ(), payload.data())));
-        ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasRevisionPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.commitTerrainAtlasRevision(payload.worldHash(), payload.revision())));
-        ClientPlayNetworking.registerGlobalReceiver(RingTerrainPreviewPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.installTerrainPreview(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasTilePayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (RingWorldClientConfig.get().fullAtlas()) {
+                ClientRingState.applyTerrainAtlasTile(payload.worldHash(), payload.tileX(), payload.tileZ(), payload.data());
+            }
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasRevisionPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (RingWorldClientConfig.get().fullAtlas()) {
+                ClientRingState.commitTerrainAtlasRevision(payload.worldHash(), payload.revision());
+            }
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(RingTerrainPreviewPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (RingWorldClientConfig.get().enableAtlas()) {
+                ClientRingState.installTerrainPreview(payload);
+            }
+        }));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(RingWorldClient::clearSession));
 
         ClientTickEvents.END_CLIENT_TICK.register(RingAtlasPerformanceFeedback::tick);

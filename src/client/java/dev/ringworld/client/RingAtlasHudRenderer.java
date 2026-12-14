@@ -1,5 +1,6 @@
 package dev.ringworld.client;
 
+import dev.ringworld.client.config.RingWorldClientConfig;
 import dev.ringworld.world.atlas.RingAtlasHudProgress;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,7 +19,7 @@ public final class RingAtlasHudRenderer {
 
     public static void render(GuiGraphicsExtractor graphics, Minecraft minecraft) {
         var atlas = ClientRingState.terrainAtlas();
-        if (atlas == null) return;
+        if (atlas == null || !RingWorldClientConfig.get().fullAtlas()) return;
         RingAtlasHudProgress.label(atlas.presentCount(), atlas.cellCount()).ifPresent(label -> {
             Component text = Component.literal(label);
             int width = minecraft.font.width(text);

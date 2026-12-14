@@ -9,7 +9,6 @@ import net.minecraft.resources.Identifier;
  */
 public final class RingShaderContract {
     public static final String UNIFORM = "RingWorld";
-    public static final int UNIFORM_BYTES = 12 * 16;
 
     /**
      * Raster interpolation can put an exact sprite edge one float step outside its rectangle.
@@ -30,8 +29,7 @@ public final class RingShaderContract {
         if (owned && (path.equals("ring_surface") || path.equals("ring_clouds"))) return vertex;
         if (!owned && !vertex.getNamespace().equals("minecraft")) return null;
         return switch (path) {
-            case "terrain", "rendertype_clouds", "clouds" ->
-                    RingWorldMod.id("core/" + path);
+            case "terrain", "rendertype_clouds", "clouds" -> RingWorldMod.id("core/" + path);
             default -> null;
         };
     }

@@ -56,7 +56,7 @@ vec4 filteredWall(vec2 uv, float strip) {
 float ring_orbital_daylight(float canonicalAngle, out float elevation) {
     float local = TextureMat[2].x - canonicalAngle / 6.28318530717958647692;
     elevation = TextureMat[2].z * cos(6.28318530717958647692 * (local - 0.25));
-    return smoothstep(-0.10, 0.25, elevation);
+    return smoothstep(-0.25, -0.10, elevation);
 }
 
 vec3 ring_orbital_light(float daylight, float elevation) {

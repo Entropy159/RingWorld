@@ -23,6 +23,19 @@ void main() {
     }
 #ifndef OIT_DEPTH_BOUNDS
     color.a *= 1.0f - linear_fog_value(vertexDistance, 0, FogCloudsEnd);
+    if (RingWorldLayout.x != 0) {
+        float fadeDistance = RingWorldCloudFade;
+        float edgeDistance = fadeDistance;
+        if (ringIntrinsicWorldZ < 0) {
+            edgeDistance = RingWorldAtmosphere2.z - ringIntrinsicWorldZ;
+        } else {
+            edgeDistance = RingWorldAtmosphere2.w - ringIntrinsicWorldZ;
+        }
+        if (edgeDistance <= fadeDistance) {
+            float fade = edgeDistance / fadeDistance;
+            color.a *= linear_fog_value(fade, 0, 1);
+        }
+    }
 #endif
 #ifdef OIT_ALPHA_ONLY
     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);

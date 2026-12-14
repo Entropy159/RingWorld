@@ -67,4 +67,9 @@ public abstract class CloudRendererMixin {
         if (side.equals("BELOW_CLOUDS")) encodeFace(faces, x, z, Direction.UP, 0);
         else if (side.equals("ABOVE_CLOUDS")) encodeFace(faces, x, z, Direction.DOWN, 0);
     }
+
+    @ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("STORE"), name = "relativeBottomY")
+    private float dontCull(float relativeBottomY) {
+        return 0;
+    }
 }

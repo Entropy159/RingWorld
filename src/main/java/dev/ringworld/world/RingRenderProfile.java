@@ -35,7 +35,6 @@ public record RingRenderProfile(int visualProfileVersion, double requestedViewDi
      */
     public static final int MAX_CIRCUMFERENCE_SEGMENTS = 2048;
     public static final int MAX_WIDTH_BANDS = 128;
-    public static final int POSITION_TEXTURE_COLOR_VERTEX_BYTES = 24;
     public static final double REVEAL_NEAR = 0.82;
     public static final double REVEAL_FAR = 0.98;
     public static final double HAZE_NEAR = 0.04;
@@ -69,8 +68,8 @@ public record RingRenderProfile(int visualProfileVersion, double requestedViewDi
         double proxyEnd = Math.min(half, Math.max(proxyStart + 16.0, effective * PROXY_FADE_END_FACTOR));
         double detailStart = effective * DETAIL_START_FACTOR;
         double detailEnd = Math.min(half, Math.max(detailStart + 16.0, effective * DETAIL_END_FACTOR));
-        double cloudEnd = Math.min(effective * 0.82, geometry.circumferenceBlocks() * 0.12);
-        double cloudStart = Math.min(cloudEnd, Math.max(8.0, cloudEnd * 0.55));
+        double cloudEnd = viewDistanceBlocks;
+        double cloudStart = viewDistanceBlocks;
 
         int textureColumns = Math.min(geometry.circumferenceBlocks(), maxColumns);
         int textureRows = Math.min(geometry.widthBlocks(), maxRows);

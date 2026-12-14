@@ -98,7 +98,7 @@ public final class RingSurfaceTextureRenderer {
      *                 the Fog uniform, which showed a wrong (orange) colour in the frame the
      *                 ring first appears; see {@link RingCloudRing#render}.
      */
-    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view, float alpha, Vector3fc skyColor) {
+    public static boolean render(RenderTarget target, PoseStack matrices, RingSkyView view, float alpha, Vector3fc skyColor) {
         RingGeometry geometry = view.geometry();
         Vec3 camera = view.eye();
         ClientLevel world = view.world();
@@ -107,17 +107,17 @@ public final class RingSurfaceTextureRenderer {
         // current world's atlas is absent or has no trustworthy cells. Session
         // callbacks normally destroy those resources; this guard makes the
         // world-hash boundary authoritative even if a callback is missed.
-        if (atlas == null || world == null) return;
+        if (atlas == null || world == null || !RingWorldClientConfig.get().enableAtlas()) return false;
         Minecraft client = Minecraft.getInstance();
         // Distant scenery must not remain visible through underwater fog.
         // Use the render camera (also correct for third person), retain buffers
         // for resurfacing, and leave real chunks to Minecraft's normal fog.
-        if (view.fluid() == FogType.WATER) return;
+        if (view.fluid() == FogType.WATER) return false;
         long resourceStarted = System.nanoTime();
         ensureResources(world, geometry, atlas);
         flagRenderStall("surface resource update (including allocation/release)", resourceStarted);
         if (!geometry.equals(bufferedGeometry) || atlas.worldHash() != bufferedWorldHash || vertexBuffer == null || surfaceTexture == null || vertexCount == 0)
-            return;
+            return false;
 
         float textureMorph = updateTextureMorph(System.nanoTime());
         float visibleCompletion = previousSurfaceTextureView == null ? surfaceCompletion : previousSurfaceCompletion + (surfaceCompletion - previousSurfaceCompletion) * textureMorph;
@@ -162,6 +162,7 @@ public final class RingSurfaceTextureRenderer {
         var alternateUniforms = view.primary() ? null : ((RingRenderUniforms.SkyViewSource) client.gameRenderer).ringworld$skyViewBuffer(world, view);
         RingSurfaceGpu.draw(client, target, vertexBuffer, vertexCount, layerOffsets, first, end, surfaceTextureView, textureMorph >= 1.0f || previousSurfaceTextureView == null ? surfaceTextureView : previousSurfaceTextureView, wallTextureView, transforms, alternateUniforms, deferred);
         modelView.popMatrix();
+        return true;
     }
 
     private static GpuTexture wallTexture;

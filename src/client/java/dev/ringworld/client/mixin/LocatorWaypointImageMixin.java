@@ -2,14 +2,12 @@ package dev.ringworld.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.ringworld.client.ClientRingState;
-import dev.ringworld.world.RingGeometry;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Locator bar across the seam: block- and chunk-precision waypoints carry canonical X, so a
@@ -20,27 +18,27 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(targets = {"net.minecraft.world.waypoints.TrackedWaypoint$Vec3iWaypoint", "net.minecraft.world.waypoints.TrackedWaypoint$ChunkWaypoint"})
 public abstract class LocatorWaypointImageMixin {
     @ModifyReturnValue(method = "position", at = @At("RETURN"))
-    private Vec3 nearestImage(Vec3 position) {
-        return nearestToCamera(position);
+    private Vec3 ringPos(Vec3 original) {
+        if (original == null) {
+            return null;
+        }
+        var geometry = ClientRingState.geometry();
+        var camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        if (geometry != null) {
+            return geometry.toCameraLocal(original, camera).add(camera);
+        }
+        return original;
     }
 
-    /**
-     * {@code distanceSquared} picks the dot size and reads the stored coordinates, not {@code position}.
-     */
-    @ModifyArg(method = "distanceSquared", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;distanceToSqr(Lnet/minecraft/world/phys/Vec3;)D"))
-    private Vec3 nearestImageForDotSize(Vec3 position) {
-        return nearestToCamera(position);
-    }
-
-    @Unique
-    private static Vec3 nearestToCamera(Vec3 position) {
-        RingGeometry geometry = ClientRingState.geometry();
-        if (geometry == null || position == null) return position;
-        Minecraft client = Minecraft.getInstance();
-        Camera camera = client.gameRenderer == null ? null : client.gameRenderer.mainCamera();
-        double referenceX = camera != null ? camera.position().x : client.player != null ? client.player.getX() : Double.NaN;
-        if (!Double.isFinite(referenceX)) return position;
-        double x = geometry.nearestImageX(position.x, referenceX);
-        return x == position.x ? position : new Vec3(x, position.y, position.z);
+    @Redirect(method = "distanceSquared", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;distanceToSqr(Lnet/minecraft/world/phys/Vec3;)D"))
+    private double realDistance(Entity instance, Vec3 pos) {
+        var geometry = ClientRingState.geometry();
+        if (geometry != null) {
+            double dx = geometry.shortestCircumferenceDelta(instance.getX(), pos.x);
+            double dy = instance.getY() - pos.y;
+            double dz = instance.getZ() - pos.z;
+            return dx * dx + dy * dy + dz * dz;
+        }
+        return instance.distanceToSqr(pos);
     }
 }

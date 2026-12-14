@@ -31,8 +31,9 @@ import java.util.Optional;
  */
 @Mixin(GameRenderer.class)
 public abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyViewSource {
+    //vec4 = 16, float = 4
     @Unique
-    private static final int RINGWORLD_GLOBALS_SIZE = RingShaderContract.UNIFORM_BYTES;
+    private static final int RINGWORLD_GLOBALS_SIZE = (12 * 16) + (1 * 4);
 
     @Unique
     private static final Identifier RINGWORLD_BLOCK_ATLAS = net.minecraft.data.AtlasIds.BLOCKS;
@@ -148,6 +149,9 @@ public abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyVi
             builder.putVec4(geometry != null && RingDistortionTuning.enabled() ? 1.0F : 0.0F, distortion == null ? 0.0F : (float) distortion.coreBlocks(), distortion == null ? 0.0F : (float) distortion.blendEnd(), distortion == null ? 0.0F : (float) distortion.referenceRadius());
             // RingWorldWaterChart
             builder.putVec4(geometry == null ? 0F : (float) geometry.wrapX(eye.x), (float) eye.z, RingSurfaceTextureRenderer.waterSurface() == null ? 0F : 1F, 0F);
+
+            builder.putFloat(config == null ? 0 : RingWorldClientConfig.get().cloudFade());
+
             var data = builder.get();
             if (!contents.matches(data)) {
                 RingSurfaceGpu.writeBuffer(buffer.slice(), data.duplicate());

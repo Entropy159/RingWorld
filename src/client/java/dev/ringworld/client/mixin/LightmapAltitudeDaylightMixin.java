@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.LightmapRenderStateExtractor;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -52,7 +53,7 @@ public abstract class LightmapAltitudeDaylightMixin {
         if (geometry == null || client.level == null || client.gameRenderer == null) return 0.0;
         Vec3 camera = client.gameRenderer.mainCamera().position();
         // The overworld clock already reports local time at the camera (RingLocalClock).
-        double local = Math.floorMod(client.level.getOverworldClockTime(), RingOrbitalDay.DAY_TICKS) + partialTick;
+        double local = Math.floorMod(client.level.getDefaultClockTime(), RingOrbitalDay.DAY_TICKS) + partialTick;
         return ClientOrbitalDay.altitudeDaylight(geometry.radius(), geometry.physicalRadiusAt(camera.y), geometry.maxWidthZ() + 1.0 - camera.z, local);
     }
 }

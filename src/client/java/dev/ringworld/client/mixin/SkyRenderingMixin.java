@@ -80,7 +80,7 @@ public abstract class SkyRenderingMixin {
             // stars turn together about it. Use a linear angle rather than vanilla's eased
             // sun_angle track so the sun matches the distant terminator exactly
             // (RingOrbitalDay; noon = 0, rising toward +X like vanilla).
-            double local = Math.floorMod(world.getOverworldClockTime(), 24000L) + tickProgress;
+            double local = Math.floorMod(world.getDefaultClockTime(), 24000L) + tickProgress;
             float angle = (float) (2.0 * Math.PI * (local - 6000.0) / 24000.0);
             state.sunAngle = angle;
             state.moonAngle = angle;
@@ -149,8 +149,9 @@ public abstract class SkyRenderingMixin {
             ringworld$drawSun(view, alpha, matrices, state.sunAngle, true);
         }
 
-        RingSurfaceTextureRenderer.render(renderTarget, matrices, view, alpha, state.skyColor);
-        RingCloudRing.render(renderTarget, matrices, view, state.skyColor);
+        if (RingSurfaceTextureRenderer.render(renderTarget, matrices, view, alpha, state.skyColor)) {
+            RingCloudRing.render(renderTarget, matrices, view, state.skyColor);
+        }
 
         if (!orbital) ringworld$drawSun(view, alpha, matrices, 0.0F, false);
     }
@@ -159,9 +160,14 @@ public abstract class SkyRenderingMixin {
     private void ringworld$drawSun(RingSkyView view, float alpha, PoseStack matrices, float sunAngle, boolean orbital) {
         matrices.pushPose();
         if (orbital) {
-            matrices.rotate(Axis.ZP.rotationDegrees(-view.settings().sunAngleZ()));
+            if (view.settings().zBeforeY()) {
+                matrices.rotate(Axis.ZP.rotationDegrees(-view.settings().sunAngleZ()));
+            }
             matrices.rotate(Axis.YP.rotationDegrees(-90.0F - view.settings().sunAngleY()));
             matrices.rotate(Axis.XP.rotation(sunAngle));
+            if (!view.settings().zBeforeY()) {
+                matrices.rotate(Axis.ZP.rotationDegrees(-view.settings().sunAngleZ()));
+            }
         } else {
             matrices.rotate(Axis.XP.rotation(view.starTilt()));
             matrices.rotate(Axis.YP.rotationDegrees(-90.0F));

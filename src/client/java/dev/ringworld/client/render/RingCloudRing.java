@@ -8,13 +8,11 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.config.RingWorldClientConfig;
-import dev.ringworld.world.RingCloudBounds;
 import dev.ringworld.world.RingGeometry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -106,7 +104,7 @@ public final class RingCloudRing {
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transforms);
                 if (alternateUniforms != null) pass.setUniform(RingShaderContract.UNIFORM, alternateUniforms);
-                pass.setUniform("Sampler0", clouds, RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.NEAREST, FilterMode.NEAREST, false));
+                pass.setUniform("Sampler0", clouds, RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST, false));
                 pass.setVertexBuffer(0, vertexBuffer.slice());
                 pass.draw(vertexCount, 1, 0, 0);
             }
