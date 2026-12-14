@@ -1,7 +1,7 @@
 package dev.ringworld.client.render;
 
-import dev.ringworld.world.RingGenerationBoundary;
-import dev.ringworld.world.RingWallStyle;
+import dev.ringworld.config.WallSettings;
+import dev.ringworld.world.wall.RingGenerationBoundary;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -14,30 +14,32 @@ import java.util.List;
 public final class RingWallShaderStyle {
     private static final int MAX_SHADER_MATERIALS = 5;
 
-    public static int vertexColor(RingWallStyle style, long worldSeed, Level world) {
+    public static int vertexColor(WallSettings style, long worldSeed, Level world) {
         List<Run> runs = runs(style, world);
         while (runs.size() > MAX_SHADER_MATERIALS) mergeSmallestAdjacentRun(runs);
         Run fallback = runs.getLast();
         int seedBits = (int) ((worldSeed ^ worldSeed >>> 32) & 31L);
-        int metadata = style.pattern().ordinal() * 32 + seedBits;
+        int metadata = style.pattern().id.hashCode() * 32 + seedBits;
         return metadata << 24 | fallback.rgb();
     }
 
-    public static int[] paletteColors(RingWallStyle style, Level world) {
-        int[] colors = new int[100];
-        for (int roll = 0; roll < 100; roll++)
-            colors[roll] = materialRgb(RingGenerationBoundary.styledRimBlockForRoll(style, roll), world);
+    public static int[] paletteColors(WallSettings style, Level world) {
+        int rolls = style.getTotalRolls();
+        int[] colors = new int[rolls];
+        for (int roll = 0; roll < rolls; roll++)
+            colors[roll] = materialRgb(style.getFromRoll(roll), world);
         return colors;
     }
 
-    private static List<Run> runs(RingWallStyle style, Level world) {
+    private static List<Run> runs(WallSettings style, Level world) {
         List<Run> result = new ArrayList<>();
         int start = 0;
-        BlockState previous = RingGenerationBoundary.styledRimBlockForRoll(style, 0);
+        BlockState previous = style.getFromRoll(0);
         int previousRgb = materialRgb(previous, world);
-        for (int roll = 1; roll <= 100; roll++) {
-            BlockState current = roll == 100 ? null : RingGenerationBoundary.styledRimBlockForRoll(style, roll);
-            if (roll < 100 && current.equals(previous)) continue;
+        int rolls = style.getTotalRolls();
+        for (int roll = 1; roll <= rolls; roll++) {
+            BlockState current = roll == rolls ? null : style.getFromRoll(roll);
+            if (roll < rolls && current.equals(previous)) continue;
             result.add(new Run(start, roll, previousRgb));
             start = roll;
             previous = current;

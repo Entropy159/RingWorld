@@ -1,5 +1,7 @@
 package dev.ringworld.world;
 
+import dev.ringworld.world.atlas.RingTerrainAtlas;
+
 import java.util.Objects;
 import java.util.function.LongSupplier;
 
@@ -34,14 +36,6 @@ public record RingSurfaceBuildSnapshot(RingTerrainAtlas atlas, int renderRevisio
         if (!atlas.isComplete() && heightFingerprint != NO_DETAILED_HEIGHT_FINGERPRINT) {
             throw new IllegalArgumentException("partial atlas snapshots cannot own a detailed height fingerprint");
         }
-    }
-
-    /**
-     * Resolves the detailed-mesh fingerprint for complete content only.
-     * Call this from the asynchronous texture worker, never the render thread.
-     */
-    public RingSurfaceBuildSnapshot resolveDetailedHeightFingerprint() {
-        return resolveDetailedHeightFingerprint(atlas::surfaceHeightFingerprint);
     }
 
     public RingSurfaceBuildSnapshot resolveDetailedHeightFingerprint(int rimThickness) {

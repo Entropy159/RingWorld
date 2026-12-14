@@ -11,13 +11,13 @@ import net.minecraft.world.phys.Vec3;
  * the finite width. Canonical Y points towards the ring centre (local up).
  */
 public record RingGeometry(int widthBlocks, int circumferenceBlocks) {
-    public static final double SURFACE_Y = 64.0;
+    public static final int SURFACE_Y = 64;
 
     public RingGeometry {
-        if (widthBlocks < RingWorldSettings.MIN_WIDTH || widthBlocks % 16 != 0) {
+        if (widthBlocks < 128 || widthBlocks % 16 != 0) {
             throw new IllegalArgumentException("width must be a positive 16-block multiple");
         }
-        if (circumferenceBlocks < RingWorldSettings.MIN_CIRCUMFERENCE || circumferenceBlocks % 16 != 0) {
+        if (circumferenceBlocks < 2048 || circumferenceBlocks % 16 != 0) {
             throw new IllegalArgumentException("circumference must be a safe 16-block multiple");
         }
     }
@@ -33,13 +33,6 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks) {
         return radius() * 2.0;
     }
 
-    /**
-     * Authoritative intrinsic surface elevation for every persisted settings format.
-     */
-    public double surfaceReferenceY() {
-        return SURFACE_Y;
-    }
-
     public int circumferenceChunks() {
         return circumferenceBlocks / 16;
     }
@@ -52,7 +45,7 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks) {
      * Intrinsic Y coordinate occupied by the physical centre of the ring.
      */
     public double physicalCenterY() {
-        return radius() + surfaceReferenceY();
+        return radius() + SURFACE_Y;
     }
 
     /**

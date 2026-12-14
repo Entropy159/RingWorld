@@ -1,8 +1,9 @@
 package dev.ringworld.mixin;
 
 import dev.ringworld.api.RingWorldApi;
+import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.server.RingWorldServer;
-import dev.ringworld.world.RingBuildingSettings;
+import dev.ringworld.world.RingBuildingPlacement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class BucketItemMixin {
     @Inject(method = "emptyContents", at = @At("HEAD"), cancellable = true)
     private void placementPolicy(LivingEntity actor, Level world, BlockPos pos, BlockHitResult hit, CallbackInfoReturnable<Boolean> cir) {
-        if (actor instanceof Player && world instanceof ServerLevel server && RingWorldApi.isRingWorld(world) && !RingBuildingSettings.allows(RingBuildingSettings.get(server).outsideBuilding(), RingWorldServer.geometryFor(server), pos.getZ()))
+        if (actor instanceof Player && world instanceof ServerLevel server && RingWorldApi.isRingWorld(world) && !RingBuildingPlacement.allows(RingWorldConfig.get(server).allowBuildingOutside(), RingWorldServer.geometryFor(server), pos.getZ()))
             cir.setReturnValue(false);
     }
 }

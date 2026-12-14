@@ -1,9 +1,8 @@
 package dev.ringworld.server;
 
+import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingOrbitalDay;
-import dev.ringworld.world.RingSkyProfile;
-import dev.ringworld.world.RingSkySettings;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -56,7 +55,7 @@ public final class RingServerOrbital {
      */
     public static void refresh(ServerLevel overworld) {
         RingGeometry ring = RingWorldServer.geometryFor(overworld);
-        boolean on = ring != null && RingSkySettings.get(overworld).profile().dayCycle() == RingSkyProfile.DayCycle.ORBITAL;
+        boolean on = ring != null && !RingWorldConfig.get(overworld).skySettings().centeredSun();
         if (!on) {
             if (active == overworld) {
                 active = null;

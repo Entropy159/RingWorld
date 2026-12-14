@@ -1,7 +1,7 @@
 package dev.ringworld.client.compat;
 
 import dev.ringworld.client.ClientRingState;
-import dev.ringworld.world.RingTerrainAtlas;
+import dev.ringworld.world.atlas.RingTerrainAtlas;
 
 /**
  * Keeps optional DH API types out of the native renderer and dedicated server.

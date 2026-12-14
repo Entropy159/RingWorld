@@ -2,8 +2,8 @@ package dev.ringworld.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.ringworld.api.RingWorldApi;
+import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.world.RingGeometry;
-import dev.ringworld.world.RingWorldConfig;
 import dev.ringworld.world.RingWorldStorageAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -11,6 +11,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.spongepowered.asm.mixin.Final;
@@ -37,10 +39,10 @@ public abstract class MinecraftServerMixin implements RingWorldStorageAccess {
     }
 
     @Redirect(method = "setInitialSpawn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkGenerator;getOrigin(Lnet/minecraft/world/level/levelgen/RandomState;)Lnet/minecraft/world/level/ChunkPos;"))
-    private static ChunkPos constrainInitialSpawn(net.minecraft.world.level.chunk.ChunkGenerator generator, net.minecraft.world.level.levelgen.RandomState state) {
+    private static ChunkPos constrainInitialSpawn(ChunkGenerator generator, RandomState state, @Local(argsOnly = true, name = "level") ServerLevel level) {
         var vanilla = generator.getOrigin(state);
-        RingWorldConfig config = RingWorldConfig.load();
-        RingGeometry geometry = new RingGeometry(config.widthBlocks(), config.circumferenceBlocks());
+        var config = RingWorldConfig.get(level);
+        RingGeometry geometry = new RingGeometry(config.width(), config.circumference());
         return new ChunkPos(geometry.wrapChunkX(vanilla.x()), Math.floorDiv(constrainInitialSpawnZ(vanilla.z() * 16 + 8, geometry), 16));
     }
 
@@ -49,8 +51,8 @@ public abstract class MinecraftServerMixin implements RingWorldStorageAccess {
         if (!RingWorldApi.isRingWorld(level)) {
             return LevelData.RespawnData.of(dimension, position, yaw, pitch);
         }
-        RingWorldConfig config = RingWorldConfig.load();
-        RingGeometry geometry = new RingGeometry(config.widthBlocks(), config.circumferenceBlocks());
+        var config = RingWorldConfig.get(level);
+        RingGeometry geometry = new RingGeometry(config.width(), config.circumference());
         return LevelData.RespawnData.of(dimension, canonicalInitialSpawn(position, geometry), yaw, pitch);
     }
 

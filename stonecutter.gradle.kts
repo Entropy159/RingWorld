@@ -16,4 +16,5 @@ stonecutter parameters {
     swaps["mod_id"] = "\"${properties["mod.id"]}\";"
     swaps["mod_version"] = "\"${properties["mod.version"]}\";"
     swaps["minecraft"] = "\"${current.version}\";"
+    swaps["entropylib"] = "\"${properties["deps.entropylib"]}\";"
 }

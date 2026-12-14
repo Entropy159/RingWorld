@@ -67,14 +67,6 @@ fletchingTable {
 }
 
 dependencies {
-    /**
-     * Fetches only the required Fabric API modules to not waste time downloading all of them for each version.
-     * @see <a href="https://github.com/FabricMC/fabric">List of Fabric API modules</a>
-     */
-    fun fapi(vararg modules: String) {
-        for (it in modules) modImplementation(fabricApi.module(it, sc.properties["deps.fabric_api"]))
-    }
-
     fun modrinth(slug: String) {
         fletchingTable.modrinth(slug)?.let { modImplementation(it) }
     }
@@ -89,7 +81,9 @@ dependencies {
 
     // Use `mod{dependency type}` even on 26.1+ - loom-back-compat converts them
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
-    fapi("fabric-lifecycle-events-v1", "fabric-resource-loader-v0", "fabric-content-registries-v0", "fabric-registry-sync-v0", "fabric-command-api-v2", "fabric-renderer-api-v1", "fabric-entity-events-v1")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
+
+    modImplementation("dev.entropy159:entropy-lib:${sc.properties["deps.entropylib"]}+${sc.current.version}")
 
     if (sc.constants["sodium"] == true) {
         modrinth("sodium")
@@ -139,6 +133,7 @@ tasks {
             register("name", "mod.name")
             register("version", "mod.version")
             register("minecraft", "mod.mc_compat")
+            register("entropylib", "deps.entropylib")
         }
 
         filesMatching("fabric.mod.json") { expand(props) }

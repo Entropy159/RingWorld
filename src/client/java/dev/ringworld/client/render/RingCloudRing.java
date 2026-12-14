@@ -13,6 +13,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.client.ClientRingState;
+import dev.ringworld.client.config.RingWorldClientConfig;
 import dev.ringworld.world.RingCloudBounds;
 import dev.ringworld.world.RingGeometry;
 import net.minecraft.client.Minecraft;
@@ -27,27 +28,6 @@ import java.lang.Math;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-/**
- * Distant cloud ring (experiment branch, 2026-11-22).
- *
- * <p>Why: vanilla clouds stop at the cloud range (a few hundred blocks), while the Atlas
- * draws terrain all the way around the ring, so the far side of the ring had no clouds at
- * all. This draws one flat, translucent sheet at the cloud deck over the full circumference
- * and band width, cut from vanilla's {@code clouds.png} with vanilla's 12-block cells,
- * 0.03-block-per-tick drift and 3.96-block Z offset, so it continues the live 3-D clouds'
- * pattern beyond their range. It fades in where the live clouds end and thins toward the far
- * side.
- *
- * <p>It is drawn in the sky pass right after the Atlas surface and shares its projection:
- * vertices are the same global cylinder, the vertex shader mirrors {@code ring_surface.vsh}
- * (including the default distortion branch and the far-depth clamp), and the model-view
- * setup mirrors {@link RingSurfaceTextureRenderer#render}. Colour, range and time come from
- * the frame vanilla's cloud renderer last prepared ({@link RingCloudFrame}).
- *
- * <p>Known simplifications: a single sheet (no thickness); canonical X, so the pattern has a
- * straight discontinuity at the X seam (as vanilla's own pattern would at any 3072-block
- * boundary it can't tile across); skipped under deferred shader packs and underwater.
- */
 public final class RingCloudRing {
     private static final Identifier CLOUDS = Identifier.withDefaultNamespace("textures/environment/clouds.png");
     private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET).withLocation(RingWorldMod.id("pipeline/ring_clouds")).withVertexShader(RingWorldMod.id("core/ring_clouds")).withFragmentShader(RingWorldMod.id("core/ring_clouds")).withShaderDefine("RINGWORLD_REVERSED_DEPTH").withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withCull(false)
@@ -86,7 +66,8 @@ public final class RingCloudRing {
         if (!RingCloudFrame.visible()) return;
         ClientLevel world = view.world();
         RingGeometry geometry = view.geometry();
-        if (world == null || geometry == null || geometry != ClientRingState.geometry(world)) return;
+        var config = ClientRingState.config();
+        if (world == null || config == null || geometry == null) return;
         if (view.fluid() == FogType.WATER) return;
         Minecraft client = Minecraft.getInstance();
         if (RingSurfaceGpu.useDeferredAtlas(client, target)) return;
@@ -95,7 +76,8 @@ public final class RingCloudRing {
         if (clouds == null) return;
 
         // Mid-height of vanilla's 4-block deck.
-        float deckY = RingCloudBounds.baseHeight(world.getMinY(), ClientRingState.wallHeightBlocks()) + 2.0F;
+        int cloudHeight = Math.addExact(world.getMinY(), Math.addExact(config.wallSettings().height(), RingWorldClientConfig.get().cloudHeightOffset()));
+        float deckY = cloudHeight + 2.0F;
         ensureMesh(geometry, deckY);
         if (vertexBuffer == null) return;
 

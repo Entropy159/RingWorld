@@ -1,5 +1,7 @@
 package dev.ringworld.world;
 
+import dev.ringworld.world.atlas.RingTerrainAtlas;
+
 /**
  * Pure colour/filtering helpers for the atlas-backed distant surface.
  *

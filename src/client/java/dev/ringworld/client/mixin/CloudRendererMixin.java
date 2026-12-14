@@ -1,8 +1,8 @@
 package dev.ringworld.client.mixin;
 
 import dev.ringworld.client.ClientRingState;
+import dev.ringworld.client.config.RingWorldClientConfig;
 import dev.ringworld.client.render.RingCloudFrame;
-import dev.ringworld.world.RingCloudBounds;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.CloudRenderer;
@@ -52,8 +52,9 @@ public abstract class CloudRendererMixin {
     @ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("HEAD"), argsOnly = true, name = "bottomY")
     private float dynamicCloudHeight(float vanillaHeight) {
         Minecraft client = Minecraft.getInstance();
-        if (ClientRingState.geometry() == null || client.level == null) return vanillaHeight;
-        return RingCloudBounds.baseHeight(client.level.getMinY(), ClientRingState.wallHeightBlocks());
+        var config = ClientRingState.config();
+        if (ClientRingState.geometry() == null || client.level == null || config == null) return vanillaHeight;
+        return client.level.getMinY() + config.wallSettings().height() + RingWorldClientConfig.get().cloudHeightOffset();
     }
 
     @Inject(method = "buildExtrudedCell", at = @At("HEAD"))

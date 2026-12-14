@@ -1,6 +1,6 @@
 package dev.ringworld.client.mixin;
 
-import dev.ringworld.client.RingWorldClientSession;
+import dev.ringworld.client.RingWorldClient;
 import dev.ringworld.client.render.RingSurfaceTextureRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,12 +16,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MinecraftMixin {
     @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("HEAD"))
     private void clearDisconnectSession(Screen nextScreen, boolean keepResourcePacks, boolean showDisconnectScreen, CallbackInfo ci) {
-        RingWorldClientSession.clear();
+        RingWorldClient.clearSession();
     }
 
     @Inject(method = "clearClientLevel", at = @At("HEAD"))
     private void clearClientSession(Screen nextScreen, CallbackInfo ci) {
-        RingWorldClientSession.clear();
+        RingWorldClient.clearSession();
     }
 
     @Inject(method = "onResourceLoadFinished", at = @At("HEAD"))

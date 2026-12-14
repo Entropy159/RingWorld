@@ -2,23 +2,30 @@ package dev.ringworld.client.mixin;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.RingLocalClock;
 import dev.ringworld.client.render.RingCloudRing;
 import dev.ringworld.client.render.RingSkyView;
 import dev.ringworld.client.render.RingSurfaceTextureRenderer;
+import dev.ringworld.config.SkySettings;
 import dev.ringworld.world.RingGeometry;
-import dev.ringworld.world.RingOrbitalDay;
-import dev.ringworld.world.RingSkyCycle;
-import dev.ringworld.world.RingSkyProfile;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.MoonPhase;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
@@ -37,6 +44,19 @@ import java.util.OptionalDouble;
  */
 @Mixin(SkyRenderer.class)
 public abstract class SkyRenderingMixin {
+    @Unique
+    private static final RenderPipeline CELESTIAL_OVERLAY = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withLocation("pipeline/celestial_overlay")
+            .withVertexShader("core/position_tex")
+            .withFragmentShader("core/position_tex")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .build());
+
     @Shadow
     @Final
     private RenderTarget renderTarget;
@@ -51,7 +71,8 @@ public abstract class SkyRenderingMixin {
     private void updateFixedSky(ClientLevel world, float tickProgress, Camera camera, SkyRenderState state, CallbackInfo ci) {
         RingSkyView view = RingSkyView.capture(world, camera, tickProgress);
         ((RingSkyView.Holder) state).ringworld$view(view);
-        if (view == null) return;
+        var config = ClientRingState.config();
+        if (view == null || config == null) return;
         RingGeometry geometry = view.geometry();
         if (RingLocalClock.orbitalActive()) {
             // Orbital day (experiment 2026-11-22): the clock already reports local time at the
@@ -63,29 +84,15 @@ public abstract class SkyRenderingMixin {
             float angle = (float) (2.0 * Math.PI * (local - 6000.0) / 24000.0);
             state.sunAngle = angle;
             state.moonAngle = angle;
-            state.starAngle = angle;
         } else {
-            state.sunAngle = RingSkyCycle.FIXED_SUN_ANGLE_RADIANS;
-            state.moonAngle = RingSkyCycle.FIXED_SUN_ANGLE_RADIANS;
-            // Stars are infinitely distant but directionally fixed in physical
-            // ring space. Counter-rotate the player's local tangent frame so a
-            // cluster below one side appears overhead on the opposite side.
-            state.starAngle = RingSkyCycle.starFieldAngleRadians(geometry, camera.position().x);
+            state.sunAngle = 0;
+            state.moonAngle = 0;
         }
+        state.starAngle = (float) -geometry.angleAt(camera.position().x);
         state.sunriseAndSunsetColor = new Vector4f();
-        RingSkyProfile skyProfile = view.profile();
-        switch (skyProfile.backdrop()) {
-            case ATMOSPHERE -> {
-            }
-            case NIGHT -> {
-                state.skyColor = new org.joml.Vector3f(5 / 255f, 8 / 255f, 16 / 255f);
-                state.starBrightness = Math.max(state.starBrightness, 0.88F);
-            }
-            case VOID -> {
-                state.skyColor = new org.joml.Vector3f(1 / 255f, 1 / 255f, 3 / 255f);
-                state.starBrightness = 0.0F;
-            }
-        }
+        SkySettings skyProfile = config.skySettings();
+        state.skyColor = skyProfile.skyType().getSkyColor(state.skyColor);
+        state.starBrightness = skyProfile.skyType().getStarBrightness(state.starBrightness);
         // FogRenderer clears to the live backdrop. Flat sky discs would
         // reintroduce a horizontal boundary over that continuous background.
         state.shouldRenderDarkDisc = false;
@@ -112,16 +119,20 @@ public abstract class SkyRenderingMixin {
     @ModifyConstant(method = "renderSun", constant = @Constant(floatValue = 30.0F), require = 1)
     private float ringworld$shrinkCenteredSun(float vanillaHalfWidth) {
         RingSkyView view = RingSkyView.current();
-        return view != null && view == centeredSunView ? view.profile().lightSource().halfWidth() : vanillaHalfWidth;
+        return view != null && view.settings().sunWidth() >= 0 ? view.settings().sunWidth() : vanillaHalfWidth;
     }
 
     @ModifyArg(method = "renderSun", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/DynamicGpuData;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Vector4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"), index = 1)
     private Vector4f ringworld$tintCenteredSun(Vector4f vanillaColor) {
         RingSkyView view = RingSkyView.current();
-        if (view == null || view != centeredSunView) {
+        if (view == null) {
             return vanillaColor;
         }
-        return new Vector4f(view.sun().red(), view.sun().green(), view.sun().blue(), vanillaColor.w() * view.sun().brightness() * (view.profile().lightSource() == RingSkyProfile.LightSource.LARGE ? 0.72F : 1.0F));
+        int sunColor = view.settings().sunTintColor().getRGB();
+        if (sunColor == 0) {
+            return vanillaColor;
+        }
+        return new Vector4f(ARGB.red(sunColor) / 255f, ARGB.green(sunColor) / 255f, ARGB.blue(sunColor) / 255f, vanillaColor.w() * ARGB.alpha(sunColor) / 255f);
     }
 
     // 26.3 batches vanilla sky draws in one pass. Wait until it has closed
@@ -134,50 +145,41 @@ public abstract class SkyRenderingMixin {
         if (view == null) return;
 
         boolean orbital = RingLocalClock.orbitalActive();
-        // Orbital: the star is at infinity behind everything, so draw it BEFORE the Atlas.
-        // The distant floor, the rims and the far arch then hide it exactly where they are in
-        // the way; it shows only where the line of sight escapes past the band's edge, which is
-        // the physical "sun goes under the ring" near the horizon.
-        // Until the far ring can be drawn (the first seconds in a world) nothing hides the
-        // star below the horizon: at local night its reddened disc showed through the ground
-        // wherever chunks had not loaded yet. Leave it out then; by day it is in the open sky.
-        boolean ringHidesStar = RingSurfaceTextureRenderer.drawsRing(view);
-        if (orbital && (ringHidesStar || Math.cos(state.sunAngle) > 0.0)) {
+        if (orbital) {
             ringworld$drawSun(view, alpha, matrices, state.sunAngle, true);
         }
 
         RingSurfaceTextureRenderer.render(renderTarget, matrices, view, alpha, state.skyColor);
-        // Experiment 2026-11-22: continue the clouds around the ring beyond vanilla's range.
         RingCloudRing.render(renderTarget, matrices, view, state.skyColor);
 
-        // Vanilla drew stars after its first sun. The ring covers those stars
-        // but stays behind the central star, so redraw the fixed sun once.
         if (!orbital) ringworld$drawSun(view, alpha, matrices, 0.0F, false);
     }
 
     @Unique
     private void ringworld$drawSun(RingSkyView view, float alpha, PoseStack matrices, float sunAngle, boolean orbital) {
-        if (view.profile().lightSource() != RingSkyProfile.LightSource.NONE) {
-            matrices.pushPose();
-            if (orbital) {
-                // Vanilla's sun pose, then the tilt toward +Z (out of the ring's plane).
-                matrices.rotate(Axis.YP.rotationDegrees(-90.0F));
-                matrices.rotate(Axis.XP.rotation(sunAngle));
-                matrices.rotate(Axis.ZP.rotation((float) -RingOrbitalDay.TILT_RADIANS));
-            } else {
-                matrices.rotate(Axis.XP.rotation(view.starTilt()));
-                matrices.rotate(Axis.YP.rotationDegrees(-90.0F));
-            }
-            RingSkyView previous = centeredSunView;
-            centeredSunView = view;
-            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            try (RenderPass pass = encoder.createRenderPass(() -> "RingWorld centered sun", renderTarget.getColorTextureView(), Optional.empty(), renderTarget.getDepthTextureView(), OptionalDouble.empty())) {
-                invokeRenderSun(pass, alpha, matrices);
-            } finally {
-                centeredSunView = previous;
-            }
-            encoder.submit();
-            matrices.popPose();
+        matrices.pushPose();
+        if (orbital) {
+            matrices.rotate(Axis.ZP.rotationDegrees(-view.settings().sunAngleZ()));
+            matrices.rotate(Axis.YP.rotationDegrees(-90.0F - view.settings().sunAngleY()));
+            matrices.rotate(Axis.XP.rotation(sunAngle));
+        } else {
+            matrices.rotate(Axis.XP.rotation(view.starTilt()));
+            matrices.rotate(Axis.YP.rotationDegrees(-90.0F));
         }
+        RingSkyView previous = centeredSunView;
+        centeredSunView = view;
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        try (RenderPass pass = encoder.createRenderPass(() -> "RingWorld centered sun", renderTarget.getColorTextureView(), Optional.empty(), renderTarget.getDepthTextureView(), OptionalDouble.empty())) {
+            invokeRenderSun(pass, alpha, matrices);
+        } finally {
+            centeredSunView = previous;
+        }
+        encoder.submit();
+        matrices.popPose();
+    }
+
+    @ModifyArg(method = "drawCelestialBody", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;"))
+    private RenderPipeline useNewPipeline(RenderPipeline pipeline) {
+        return CELESTIAL_OVERLAY;
     }
 }

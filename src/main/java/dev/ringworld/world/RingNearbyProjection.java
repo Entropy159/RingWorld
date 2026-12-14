@@ -9,12 +9,12 @@ import net.minecraft.world.phys.Vec3;
 public record RingNearbyProjection(RingGeometry geometry, double referenceRadius, double cameraY, double coreBlocks) {
     public static RingNearbyProjection create(RingGeometry geometry, double cameraY, double worldTopY, int chunks) {
         double core = Math.min(chunks * 16.0, geometry.circumferenceBlocks() / 8.0);
-        double radius = Math.max(geometry.radius(), worldTopY - geometry.surfaceReferenceY() + core * 2.0);
+        double radius = Math.max(geometry.radius(), worldTopY - RingGeometry.SURFACE_Y + core * 2.0);
         return new RingNearbyProjection(geometry, radius, cameraY, core);
     }
 
     public double radiusAt(double y) {
-        return referenceRadius + geometry.surfaceReferenceY() - y;
+        return referenceRadius + RingGeometry.SURFACE_Y - y;
     }
 
     public double cameraRadius() {

@@ -17,7 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ClientBlockItemMixin {
     @Inject(method = "canPlace", at = @At("HEAD"), cancellable = true)
     private void placementPolicy(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
-        if (context.getLevel().isClientSide() && context.getPlayer() != null && ClientRingState.geometry() != null && !RingBuildingPlacement.allows(ClientRingState.outsideBuilding(), ClientRingState.geometry(), context))
+        var config = ClientRingState.config();
+        if (config == null) return;
+        if (context.getLevel().isClientSide() && context.getPlayer() != null && !RingBuildingPlacement.allows(config.allowBuildingOutside(), config.geometry(), context))
             cir.setReturnValue(false);
     }
 }

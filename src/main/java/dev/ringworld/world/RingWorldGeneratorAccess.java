@@ -1,5 +1,6 @@
 package dev.ringworld.world;
 
+import dev.ringworld.config.WallSettings;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.jspecify.annotations.Nullable;
@@ -12,34 +13,15 @@ public interface RingWorldGeneratorAccess {
 
     RingGeometry ringworld$getGeometry();
 
-    void ringworld$setTerrainNoiseMapping(int mappingVersion);
-
-    int ringworld$getTerrainNoiseMapping();
-
     void ringworld$setWallHeight(int wallHeightBlocks);
 
     int ringworld$getWallHeight();
 
-    void ringworld$setWallStyle(RingWallStyle wallStyle);
+    void ringworld$setWallStyle(WallSettings wallStyle);
 
-    RingWallStyle ringworld$getWallStyle();
+    WallSettings ringworld$getWallStyle();
 
-    void ringworld$setGuaranteeStronghold(boolean guaranteeStronghold);
-
-    boolean ringworld$guaranteesStronghold();
-
-    void ringworld$setGenerationSettings(RingWorldGenerationSettings settings, long generatorSeed);
-
-    RingWorldGenerationSettings ringworld$getGenerationSettings();
+    void ringworld$setGeneratorSeed(long generatorSeed);
 
     Climate.Sampler ringworld$getPeriodicClimateSampler(RandomState randomState);
-
-    /**
-     * River macro terrain for this generator, with its terrain-aware course built first if it
-     * isn't yet (experiment, 2026-11-22). Call only where no NoiseChunk is live on this thread;
-     * see {@link RingRiverCourse}. Returns null when the world has no continuous river.
-     */
-    default @Nullable RingMacroTerrain ringworld$riverTerrain(net.minecraft.world.level.LevelHeightAccessor heights, RandomState randomState) {
-        return null;
-    }
 }

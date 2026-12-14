@@ -5,11 +5,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.RingAtlasLightTuning;
-import dev.ringworld.client.RingClientLodTuning;
 import dev.ringworld.client.RingDistortionTuning;
+import dev.ringworld.client.config.RingWorldClientConfig;
 import dev.ringworld.client.render.*;
+import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.world.RingCloudBounds;
-import dev.ringworld.world.RingDimensionReport;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingRenderProfile;
 import net.minecraft.client.Minecraft;
@@ -23,6 +23,8 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Optional;
 
 /**
  * Publishes RingWorld-owned uniforms without replacing Minecraft's Globals.
@@ -75,11 +77,12 @@ public abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyVi
 
     @Inject(method = "render", at = @At("HEAD"))
     private void publishLayout(CallbackInfo ci) {
+        var config = ClientRingState.config();
         RingGeometry geometry = ClientRingState.geometry();
         Minecraft client = Minecraft.getInstance();
         var camera = client.gameRenderer.mainCamera();
         float teleportCover = geometry == null || client.getCameraEntity() == null ? 0.0F : RingSurfaceTextureRenderer.teleportCoverage(client, geometry, camera);
-        writeView(buffer, mainContents, client, client.level, geometry, camera.position(), teleportCover);
+        writeView(buffer, mainContents, client, client.level, config, camera.position(), teleportCover);
     }
 
     @Override
@@ -89,56 +92,61 @@ public abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyVi
             skyBuffer = RenderSystem.getDevice().createBuffer(() -> "RingWorld alternate sky view", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, RINGWORLD_GLOBALS_SIZE);
         }
         // The main camera owns the cold-teleport tracker. Other views use the normal handoff.
-        writeView(skyBuffer, skyContents, Minecraft.getInstance(), world, view.geometry(), view.eye(), 0);
+        writeView(skyBuffer, skyContents, Minecraft.getInstance(), world, ClientRingState.config(), view.eye(), 0);
         return skyBuffer;
     }
 
     @Unique
-    private static void writeView(GpuBuffer buffer, RingUniformCache contents, Minecraft client, ClientLevel world, RingGeometry geometry, Vec3 eye, float teleportCover) {
+    private static void writeView(GpuBuffer buffer, RingUniformCache contents, Minecraft client, ClientLevel world, RingWorldConfig config, Vec3 eye, float teleportCover) {
+        var geometry = Optional.ofNullable(config).map(RingWorldConfig::geometry).orElse(null);
         int active = geometry == null ? 0 : 1;
         int circumference = geometry == null ? 0 : geometry.circumferenceBlocks();
         int ringWidth = geometry == null ? 0 : geometry.widthBlocks();
-        int wallHeight = geometry == null ? 0 : ClientRingState.wallHeightBlocks();
+        int wallHeight = geometry == null ? 0 : config.wallSettings().height();
 
-        float surfaceReferenceY = geometry == null ? 0.0F : ClientRingState.surfaceReferenceY();
-        int worldBottomY = active == 1 && world != null ? world.getMinY() : RingDimensionReport.VANILLA_OVERWORLD_BOTTOM_Y;
+        float surfaceReferenceY = geometry == null ? 0.0F : RingGeometry.SURFACE_Y;
+        int worldBottomY = active == 1 && world != null ? world.getMinY() : -64;
         float wallTopY = active == 1 ? worldBottomY + wallHeight : 0.0F;
-        float cloudBaseY = active == 1 ? RingCloudBounds.baseHeight(worldBottomY, wallHeight) : 0.0F;
+        float cloudBaseY = active == 1 ? (worldBottomY + wallHeight + RingWorldClientConfig.get().cloudHeightOffset()) : 0.0F;
         float physicalCenterY = geometry == null ? 0.0F : (float) geometry.physicalCenterY();
 
         float minWidthZ = geometry == null ? 0.0F : geometry.minWidthZ();
         float maxWidthZExclusive = geometry == null ? 0.0F : geometry.maxWidthZ() + 1.0F;
         float viewDistanceBlocks = active == 1 ? client.options.getEffectiveRenderDistance() * 16.0F : 0.0F;
-        RingRenderProfile profile = geometry == null ? null : RingClientLodTuning.profile(geometry, viewDistanceBlocks);
-        RingCloudBounds cloudBounds = geometry == null ? null : RingCloudBounds.betweenInnerRimFaces(geometry, ClientRingState.wallStyle().thicknessBlocks());
+        RingRenderProfile profile = geometry == null ? null : RingWorldClientConfig.get().renderProfile(geometry, viewDistanceBlocks);
+        RingCloudBounds cloudBounds = geometry == null ? null : RingCloudBounds.betweenInnerRimFaces(geometry, config.wallSettings().thickness());
         var atlasLight = RingAtlasLightTuning.profile();
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
             var builder = Std140Builder.onStack(stack, RINGWORLD_GLOBALS_SIZE)
-                    // active, circumference, width, saved wall height
+                    // RingWorldLayout
                     .putIVec4(active, circumference, ringWidth, wallHeight)
-                    // surface reference, wall top, cloud base, physical centre
+                    // RingWorldVertical
                     .putVec4(surfaceReferenceY, wallTopY, cloudBaseY, physicalCenterY)
-                    // min Z, max Z exclusive, temporary Atlas cover, view distance
+                    // RingWorldRender
                     .putVec4(minWidthZ, maxWidthZExclusive, teleportCover, viewDistanceBlocks)
-                    // live terrain dither, then visual proxy alpha
+                    // RingWorldHandoff
                     .putVec4(profile == null ? 0.0F : (float) profile.liveFadeStartBlocks(), profile == null ? 0.0F : (float) profile.liveFadeEndBlocks(), profile == null ? 0.0F : (float) profile.proxyFadeStartBlocks(), profile == null ? 0.0F : (float) profile.proxyFadeEndBlocks())
-                    // proxy detail transition and terrain reveal strength
+                    // RingWorldDetail
                     .putVec4(profile == null ? 0.0F : (float) profile.detailStartBlocks(), profile == null ? 0.0F : (float) profile.detailEndBlocks(),
                             // Start clear; haze grows continuously beyond the handoff.
                             profile == null ? 0.0F : 1.0F, profile == null ? 0.0F : (float) profile.revealFar())
-                    // proxy haze policy and local curved-cloud fade start
+                    // RingWorldAtmosphere
                     .putVec4(profile == null ? 0.0F : (float) profile.hazeNear(), profile == null ? 0.0F : (float) profile.hazeFar(), profile == null ? 0.0F : (float) profile.hazeExponent(), profile == null ? 0.0F : (float) profile.cloudFadeStartBlocks())
-                    // cloud fade end, current rain strength, inner Z face planes
+                    // RingWorldAtmosphere2
                     .putVec4(profile == null ? 0.0F : (float) profile.cloudFadeEndBlocks(), profile == null || world == null ? 0.0F : world.getRainLevel(client.getDeltaTracker().getGameTimeDeltaPartialTick(false)), cloudBounds == null ? 0.0F : (float) cloudBounds.minimumZ(), cloudBounds == null ? 0.0F : (float) cloudBounds.maximumZ())
-                    // process-local Atlas-light debug profile; never persisted
-                    .putVec4(atlasLight.shaderMode(), atlasLight.falloffExponent(), atlasLight.peakStrength(), ClientRingState.skyProfile().backdrop().ordinal() + 1);
+                    // RingWorldAtlasLight
+                    .putVec4(atlasLight.shaderMode(), atlasLight.falloffExponent(), atlasLight.peakStrength(), config == null ? 1 : config.skySettings().skyType().ordinal() + 1);
+            // RingWorldWaterStill
             waterBounds(builder, client, RINGWORLD_WATER_STILL, active == 1 && world != null);
+            // RingWorldWaterFlow
             waterBounds(builder, client, RINGWORLD_WATER_FLOW, active == 1 && world != null);
             // Uploaded correction parameters are independent of camera Y.
             // The shared shader reads the actual camera from vanilla Globals.
             var distortion = geometry == null ? null : RingDistortionTuning.projection(geometry, Vec3.ZERO);
+            // RingWorldDistortion
             builder.putVec4(geometry != null && RingDistortionTuning.enabled() ? 1.0F : 0.0F, distortion == null ? 0.0F : (float) distortion.coreBlocks(), distortion == null ? 0.0F : (float) distortion.blendEnd(), distortion == null ? 0.0F : (float) distortion.referenceRadius());
+            // RingWorldWaterChart
             builder.putVec4(geometry == null ? 0F : (float) geometry.wrapX(eye.x), (float) eye.z, RingSurfaceTextureRenderer.waterSurface() == null ? 0F : 1F, 0F);
             var data = builder.get();
             if (!contents.matches(data)) {

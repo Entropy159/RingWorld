@@ -1,5 +1,10 @@
 package dev.ringworld.world;
 
+import dev.ringworld.config.WallSettings;
+import dev.ringworld.world.atlas.RingAtlasFidelity;
+import dev.ringworld.world.atlas.RingTerrainAtlas;
+import dev.ringworld.world.wall.RingWallPattern;
+
 import java.util.BitSet;
 import java.util.Objects;
 
@@ -22,32 +27,7 @@ public final class RingSurfaceMesh {
      */
     public static final double RIM_SURFACE_OVERLAP_BLOCKS = 0.5;
 
-    /**
-     * Builds the bounded mesh lattice selected by the active render profile.
-     */
-    public static Mesh build(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight) {
-        return build(geometry, atlas, detailed, referenceHeight, referenceHeight, 1);
-    }
-
-    /**
-     * Builds the surface plus closed distant-rim geometry when the rim rises above it.
-     */
-    public static Mesh build(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, int rimThicknessBlocks) {
-        return build(geometry, atlas, detailed, referenceHeight, wallTopHeight, rimThicknessBlocks, RingRenderProfile.create(geometry, 16.0, RingAtlasFidelity.forSampleStep(atlas.sampleStep())));
-    }
-
-    public static Mesh build(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, int rimThicknessBlocks, RingRenderProfile profile) {
-        return build(geometry, atlas, detailed, referenceHeight, wallTopHeight, wallTopHeight > referenceHeight ? (int) Math.ceil(wallTopHeight - RingDimensionReport.VANILLA_OVERWORLD_BOTTOM_Y) : 0, RingWallStyle.custom(rimThicknessBlocks, RingWallStyle.LEGACY.palette(), RingWallStyle.LEGACY.pattern(), 0), 0L, profile);
-    }
-
-    /**
-     * All wall inputs are captured with the Atlas snapshot before worker submission.
-     */
-    public static Mesh build(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, int wallHeightBlocks, RingWallStyle style, long seed, RingRenderProfile profile) {
-        return build(geometry, atlas, detailed, referenceHeight, wallTopHeight, wallHeightBlocks, style, seed, profile, false);
-    }
-
-    public static Mesh build(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, int wallHeightBlocks, RingWallStyle style, long seed, RingRenderProfile profile, boolean mediumDetail) {
+    public static Mesh build(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, WallSettings style, long seed, RingRenderProfile profile, boolean mediumDetail) {
         Objects.requireNonNull(geometry, "geometry");
         Objects.requireNonNull(atlas, "atlas");
         if (!geometry.equals(atlas.geometry())) {
@@ -59,12 +39,12 @@ public final class RingSurfaceMesh {
         if (!Double.isFinite(wallTopHeight)) {
             throw new IllegalArgumentException("wall top height must be finite");
         }
-        if (wallHeightBlocks < 0) throw new IllegalArgumentException("wall height must be non-negative");
-        RingCloudBounds innerFaces = RingCloudBounds.betweenInnerRimFaces(geometry, style.thicknessBlocks());
+        if (style.height() < 0) throw new IllegalArgumentException("wall height must be non-negative");
+        RingCloudBounds innerFaces = RingCloudBounds.betweenInnerRimFaces(geometry, style.thickness());
 
         int segments = Math.min(atlas.columns(), profile.circumferenceSegments());
         int bands = Math.min(atlas.rows(), profile.widthBands());
-        return new Mesh(geometry, atlas, detailed, referenceHeight, wallTopHeight, innerFaces, segments, bands, wallHeightBlocks, style, seed, mediumDetail);
+        return new Mesh(geometry, atlas, detailed, referenceHeight, wallTopHeight, innerFaces, segments, bands, style, seed, mediumDetail);
     }
 
     /**
@@ -113,7 +93,7 @@ public final class RingSurfaceMesh {
         private final float outerMinimumZ;
         private final float outerMaximumZ;
 
-        private Mesh(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, RingCloudBounds innerFaces, int segments, int bands, int wallHeightBlocks, RingWallStyle style, long seed, boolean mediumDetail) {
+        private Mesh(RingGeometry geometry, RingTerrainAtlas atlas, boolean detailed, double referenceHeight, double wallTopHeight, RingCloudBounds innerFaces, int segments, int bands, WallSettings style, long seed, boolean mediumDetail) {
             this.geometry = geometry;
             this.segments = segments;
             this.bands = bands;
@@ -122,18 +102,18 @@ public final class RingSurfaceMesh {
             // through those high rim samples produces a broad ramp once the
             // Atlas completes. Keep the style-derived closed rim at every Atlas
             // stage and terminate terrain at its inner faces instead.
-            bridgeRims = wallHeightBlocks > 0;
+            bridgeRims = style.thickness() > 0;
             minimumRimBottom = new float[segments + 1];
             maximumRimBottom = new float[segments + 1];
             // The nominal top is the alignment plane. The saved height controls
             // downward extent; terrain elevation never changes that depth.
-            this.wallBottomY = (float) (wallTopHeight - wallHeightBlocks);
+            this.wallBottomY = (float) (wallTopHeight - style.thickness());
             // A bounded cross-depth height field closes the broken crest. Decay
             // belongs to geometry rather than transparent holes in flat curtains.
-            capBands = Math.min(4, style.thicknessBlocks());
+            capBands = Math.min(4, style.thickness());
             wallTops = new float[capBands + 1][segments + 1];
             for (int depthBand = 0; depthBand <= capBands; depthBand++) {
-                int depth = Math.min(style.thicknessBlocks() - 1, depthBand * style.thicknessBlocks() / capBands);
+                int depth = Math.min(style.thickness() - 1, depthBand * style.thickness() / capBands);
                 for (int segment = 0; segment <= segments; segment++) {
                     int x = segment == segments ? 0 : (int) ((long) segment * geometry.circumferenceBlocks() / segments);
                     wallTops[depthBand][segment] = Math.max(wallBottomY, (float) wallTopHeight - RingWallPattern.topCollapseDepth(style, x, depth, geometry.circumferenceBlocks(), seed));

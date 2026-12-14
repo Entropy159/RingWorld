@@ -1,5 +1,7 @@
 package dev.ringworld.world;
 
+import dev.ringworld.world.atlas.RingAtlasFidelity;
+
 /**
  * One dimension-aware visual/resource profile shared by Java renderers and
  * shader globals. Coverage distances include intrinsic horizontal blocks and
@@ -25,8 +27,6 @@ public record RingRenderProfile(int visualProfileVersion, double requestedViewDi
     public static final double PROXY_FADE_END_FACTOR = 0.98;
     public static final double DETAIL_START_FACTOR = 0.76;
     public static final double DETAIL_END_FACTOR = 1.25;
-    public static final int MAX_TEXTURE_COLUMNS = 4096;
-    public static final int MAX_TEXTURE_ROWS = 1024;
     /**
      * Retains the atlas's eight-block height sampling around the default
      * 16,384-block ring. The former 512-segment cap stretched each production
@@ -35,7 +35,6 @@ public record RingRenderProfile(int visualProfileVersion, double requestedViewDi
      */
     public static final int MAX_CIRCUMFERENCE_SEGMENTS = 2048;
     public static final int MAX_WIDTH_BANDS = 128;
-    public static final int TARGET_MESH_STEP_BLOCKS = 8;
     public static final int POSITION_TEXTURE_COLOR_VERTEX_BYTES = 24;
     public static final double REVEAL_NEAR = 0.82;
     public static final double REVEAL_FAR = 0.98;
@@ -80,39 +79,6 @@ public record RingRenderProfile(int visualProfileVersion, double requestedViewDi
         long vertices = Math.multiplyExact(Math.multiplyExact((long) circumferenceSegments, widthBands), 6L);
 
         return new RingRenderProfile(VISUAL_PROFILE_VERSION, viewDistanceBlocks, effective, half, liveStart, liveEnd, proxyStart, proxyEnd, detailStart, detailEnd, REVEAL_NEAR, REVEAL_FAR, HAZE_NEAR, HAZE_FAR, HAZE_EXPONENT, cloudStart, cloudEnd, textureColumns, textureRows, circumferenceSegments, widthBands, vertices, (double) geometry.circumferenceBlocks() / textureColumns, (double) geometry.widthBlocks() / textureRows);
-    }
-
-    public boolean wholeRingViewRequested() {
-        return requestedViewDistanceBlocks >= halfCircumferenceBlocks;
-    }
-
-    /**
-     * RGBA8 base texture plus the renderer's complete filtered mip chain.
-     */
-    public long estimatedGpuTextureBytes() {
-        int width = textureColumns;
-        int height = textureRows;
-        long texels = 0L;
-        while (true) {
-            texels = Math.addExact(texels, Math.multiplyExact((long) width, height));
-            if (Math.min(width, height) <= 1) break;
-            width = Math.max(1, width >> 1);
-            height = Math.max(1, height >> 1);
-        }
-        return Math.multiplyExact(texels, 4L);
-    }
-
-    public long estimatedGpuMeshBytes() {
-        return Math.multiplyExact(vertexCount, POSITION_TEXTURE_COLOR_VERTEX_BYTES);
-    }
-
-    /**
-     * Conservative peak for expanded ARGB pixels, float heights, and one
-     * NativeImage upload at base resolution.
-     */
-    public long estimatedTextureBuildScratchBytes() {
-        long texels = Math.multiplyExact((long) textureColumns, textureRows);
-        return Math.multiplyExact(texels, 12L);
     }
 
     private static int divideCeil(int value, int divisor) {

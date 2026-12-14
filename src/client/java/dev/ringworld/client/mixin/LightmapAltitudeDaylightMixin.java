@@ -2,6 +2,7 @@ package dev.ringworld.client.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.ringworld.client.ClientOrbitalDay;
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.RingLocalClock;
 import dev.ringworld.world.RingGeometry;
@@ -22,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * Orbital day: sky light high above the surface. The lightmap's sky factor and sky
  * light colour follow local time at the camera's longitude, which is right on the
  * ground. Higher up the ring hides the star for less of the day, and near the axis
- * never: see {@link RingOrbitalDay#altitudeDaylight}. Only the light changes; the
+ * never: see {@link ClientOrbitalDay#altitudeDaylight}. Only the light changes; the
  * sky, the stars and the sun's position still follow local time.
  */
 @Mixin(LightmapRenderStateExtractor.class)
@@ -52,6 +53,6 @@ public abstract class LightmapAltitudeDaylightMixin {
         Vec3 camera = client.gameRenderer.mainCamera().position();
         // The overworld clock already reports local time at the camera (RingLocalClock).
         double local = Math.floorMod(client.level.getOverworldClockTime(), RingOrbitalDay.DAY_TICKS) + partialTick;
-        return RingOrbitalDay.altitudeDaylight(geometry.radius(), geometry.physicalRadiusAt(camera.y), geometry.maxWidthZ() + 1.0 - camera.z, local);
+        return ClientOrbitalDay.altitudeDaylight(geometry.radius(), geometry.physicalRadiusAt(camera.y), geometry.maxWidthZ() + 1.0 - camera.z, local);
     }
 }

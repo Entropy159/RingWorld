@@ -2,12 +2,13 @@ package dev.ringworld.server;
 
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.api.RingWorldApi;
+import dev.ringworld.config.RingWorldConfig;
+import dev.ringworld.config.WallSettings;
 import dev.ringworld.world.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +31,6 @@ public final class RingWorldServer {
         WORLD_GEOMETRY.remove(world);
         if (RingWorldApi.isRingWorld(world)) {
             RingNoiseCoordinates.clearCache();
-            RingRiverCourse.clearCache();
         }
     }
 
@@ -44,53 +44,29 @@ public final class RingWorldServer {
     /**
      * Installs saved geometry as soon as the constructed ServerLevel owns its
      * persistent-state manager and chunk generator. Bootstrap config is used
-     * only when {@link RingWorldSettings#get} creates this world's first state.
+     * only when {@link RingWorldConfig#get(ServerLevel)} creates this world's first state.
      */
     @Nullable
     public static RingGeometry attachWorldGeometry(ServerLevel world) {
         if (!RingWorldApi.isRingWorld(world)) return null;
-        RingWorldSettings settings = RingWorldSettings.get(world);
+        RingWorldConfig settings = RingWorldConfig.get(world);
+        if (settings == null) return null;
         RingGeometry geometry = settings.geometry();
         WORLD_GEOMETRY.put(world, geometry);
-        attachGeneratorSettings(world, geometry, settings.wallHeightBlocks(), settings.wallStyle(), settings.terrainNoiseMapping(), settings.generationSettings(), settings.generatorSeed());
+        attachGeneratorSettings(world, geometry, settings.wallSettings(), world.getSeed());
         return geometry;
     }
 
-    private static void attachGeneratorSettings(ServerLevel world, RingGeometry geometry, int wallHeightBlocks, dev.ringworld.world.RingWallStyle wallStyle, int terrainNoiseMapping, dev.ringworld.world.RingWorldGenerationSettings generationSettings, long generatorSeed) {
-        RingStructurePolicy policy = RingStructurePolicy.get(world);
-        boolean guaranteeStronghold = policy.guaranteesStronghold();
+    private static void attachGeneratorSettings(ServerLevel world, RingGeometry geometry, WallSettings wallSettings, long generatorSeed) {
         ChunkGenerator generator = world.getChunkSource().getGenerator();
-        Climate.Sampler periodicClimateSampler = null;
-        java.util.function.IntBinaryOperator oceanFloorHeight = null;
         var generatorState = world.getChunkSource().getGeneratorState();
         if (generator instanceof RingWorldGeneratorAccess access) {
             access.ringworld$setGeometry(geometry);
-            access.ringworld$setTerrainNoiseMapping(terrainNoiseMapping);
-            access.ringworld$setWallHeight(wallHeightBlocks);
-            access.ringworld$setWallStyle(wallStyle);
-            access.ringworld$setGuaranteeStronghold(guaranteeStronghold);
-            access.ringworld$setGenerationSettings(generationSettings, generatorSeed);
-            periodicClimateSampler = access.ringworld$getPeriodicClimateSampler(generatorState.randomState());
-            oceanFloorHeight = (x, z) -> generator.getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, world, generatorState.randomState());
+            access.ringworld$setWallHeight(wallSettings.height());
+            access.ringworld$setWallStyle(wallSettings);
+            access.ringworld$setGeneratorSeed(generatorSeed);
+            access.ringworld$getPeriodicClimateSampler(generatorState.randomState());
         }
-        if (generatorState instanceof RingStructureStateAccess access) {
-            access.ringworld$setStructurePolicy(geometry, policy, generator.getSeaLevel(), periodicClimateSampler, oceanFloorHeight);
-            if (policy.oceanMonument().status() == RingMonumentResolution.Status.PENDING) {
-                RingMonumentResolution resolution = access.ringworld$resolvePendingOceanMonument();
-                policy = RingStructurePolicy.resolvePendingOceanMonument(world, resolution);
-                // New-world PENDING must become durable before any structure-start work can observe it.
-                world.getDataStorage().saveAndJoin();
-                access.ringworld$setStructurePolicy(geometry, policy, generator.getSeaLevel(), periodicClimateSampler, oceanFloorHeight);
-                if (resolution.status() == RingMonumentResolution.Status.SATISFIED) {
-                    RingWorldMod.LOGGER.info("Resolved requested RingWorld ocean monument: status={}, candidate={}", resolution.status(), resolution.candidate());
-                } else {
-                    RingWorldMod.LOGGER.warn("RingWorld ocean monument request could not be satisfied: status={}, reason={}", resolution.status(), resolution.reason());
-                }
-            } else if (!access.ringworld$hasCompatibleSavedOceanMonument()) {
-                RingWorldMod.LOGGER.error("Saved RingWorld ocean-monument candidate is incompatible with the current built-in registry or biome data; it will not be moved or regenerated");
-            }
-        }
-        RingWorldMod.LOGGER.debug("Attached RingWorld generator policy: guaranteeStronghold={}, monumentStatus={}, terrainNoiseMapping={}", guaranteeStronghold, policy.oceanMonument().status(), terrainNoiseMapping);
     }
 
     /**
@@ -109,10 +85,10 @@ public final class RingWorldServer {
         ChunkGenerator generator = world.getChunkSource().getGenerator();
         int thickness;
         if (generator instanceof RingWorldGeneratorAccess access) {
-            thickness = access.ringworld$getWallHeight() > 0 ? access.ringworld$getWallStyle().thicknessBlocks() : 0;
+            thickness = access.ringworld$getWallHeight() > 0 ? access.ringworld$getWallStyle().thickness() : 0;
         } else {
-            var settings = RingWorldSettings.get(world);
-            thickness = settings.wallHeightBlocks() > 0 ? settings.wallStyle().thicknessBlocks() : 0;
+            var settings = RingWorldConfig.get(world);
+            thickness = settings != null && settings.wallSettings().height() > 0 ? settings.wallSettings().thickness() : 0;
         }
         return z >= geometry.minWidthZ() + thickness && z <= geometry.maxWidthZ() - thickness;
     }
@@ -160,8 +136,6 @@ public final class RingWorldServer {
     public static void rescueEmbeddedPlayer(ServerPlayer player) {
         ServerLevel world = player.level();
         if (!RingWorldApi.isRingWorld(world)) return;
-        RingWorldSettings settings = RingWorldSettings.get(world);
-        RingWorldMod.LOGGER.info("[diagnostic] joined ring world at x={}, y={}, z={}; width={}, circumference={}, seed={}, format={}", player.getX(), player.getY(), player.getZ(), settings.widthBlocks(), settings.circumferenceBlocks(), settings.generatorSeed(), settings.formatVersion());
         if (world.noCollision(player)) return;
 
         int blockX = (int) Math.floor(player.getX());

@@ -9,22 +9,28 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.ringworld.RingWorldMod;
-import dev.ringworld.client.*;
+import dev.ringworld.client.ClientRingState;
+import dev.ringworld.client.RingAtlasContrast;
+import dev.ringworld.client.RingDistortionTuning;
+import dev.ringworld.client.RingLocalClock;
 import dev.ringworld.client.compat.DhAtlasSupport;
+import dev.ringworld.client.config.RingWorldClientConfig;
+import dev.ringworld.config.WallSettings;
 import dev.ringworld.world.*;
+import dev.ringworld.world.atlas.RingTerrainAtlas;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
+import org.joml.*;
 
+import java.lang.Math;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Static, texture-backed representation of the generated surface.
@@ -60,7 +66,7 @@ public final class RingSurfaceTextureRenderer {
     private static StagedUpload stagedUpload;
     private static volatile long textureBuildGeneration;
     // Serial even across clear/reload: abandoned jobs cannot multiply peak native allocations.
-    private static final java.util.concurrent.ExecutorService BUILD_WORKER = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+    private static final ExecutorService BUILD_WORKER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "RingWorld surface builder");
         thread.setDaemon(true);
         return thread;
@@ -82,30 +88,8 @@ public final class RingSurfaceTextureRenderer {
         return teleportCoverage.opacity(client, geometry, camera.position());
     }
 
-    /**
-     * Loader adapters register this pipeline during their client setup event.
-     */
-    public static RenderPipeline pipeline() {
-        return RingSurfaceGpu.pipeline();
-    }
-
-    /**
-     * Other RingWorld sky pipelines to register alongside {@link #pipeline()}.
-     */
     public static List<RenderPipeline> extraPipelines() {
         return List.of(RingCloudRing.pipeline());
-    }
-
-    /**
-     * True when {@link #render} would draw the far ring for {@code view} with the
-     * resources it has now (those of the previous frame). False for the first
-     * seconds in a world, until the Atlas has arrived and its mesh and texture are
-     * uploaded; callers that rely on the ring to hide something behind it check this.
-     */
-    public static boolean drawsRing(RingSkyView view) {
-        RingTerrainAtlas atlas = DhAtlasSupport.select();
-        RingGeometry geometry = view.geometry();
-        return atlas != null && view.world() != null && view.fluid() != FogType.WATER && geometry.equals(bufferedGeometry) && atlas.worldHash() == bufferedWorldHash && vertexBuffer != null && surfaceTexture != null && vertexCount != 0;
     }
 
     /**
@@ -114,7 +98,7 @@ public final class RingSurfaceTextureRenderer {
      *                 the Fog uniform, which showed a wrong (orange) colour in the frame the
      *                 ring first appears; see {@link RingCloudRing#render}.
      */
-    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view, float alpha, org.joml.Vector3fc skyColor) {
+    public static void render(RenderTarget target, PoseStack matrices, RingSkyView view, float alpha, Vector3fc skyColor) {
         RingGeometry geometry = view.geometry();
         Vec3 camera = view.eye();
         ClientLevel world = view.world();
@@ -123,7 +107,7 @@ public final class RingSurfaceTextureRenderer {
         // current world's atlas is absent or has no trustworthy cells. Session
         // callbacks normally destroy those resources; this guard makes the
         // world-hash boundary authoritative even if a callback is missed.
-        if (atlas == null || world == null || geometry != ClientRingState.geometry(world)) return;
+        if (atlas == null || world == null) return;
         Minecraft client = Minecraft.getInstance();
         // Distant scenery must not remain visible through underwater fog.
         // Use the render camera (also correct for third person), retain buffers
@@ -239,15 +223,17 @@ public final class RingSurfaceTextureRenderer {
             }
         }
 
-        var quality = RingClientLodTuning.quality();
+        var quality = RingWorldClientConfig.get().atlasQuality();
         long snapshotStarted = System.nanoTime();
         RingTerrainAtlas snapshot = atlas.snapshot();
         flagRenderStall("Atlas snapshot copy", snapshotStarted);
-        RingRenderProfile profile = RingClientLodTuning.profile(geometry, 16.0);
+        RingRenderProfile profile = RingWorldClientConfig.get().renderProfile(geometry, 16.0);
         RingSurfaceBuildSnapshot buildSnapshot = new RingSurfaceBuildSnapshot(snapshot, revision);
         long generation = textureBuildGeneration;
         int worldBottomY = world.getMinY();
-        MeshInputs meshInputs = new MeshInputs(ClientRingState.surfaceReferenceY(), worldBottomY + ClientRingState.wallHeightBlocks(), ClientRingState.wallHeightBlocks(), RingWallShaderStyle.vertexColor(ClientRingState.wallStyle(), ClientRingState.generatorSeed(), world), geometry.equals(bufferedGeometry) && atlas.worldHash() == bufferedWorldHash, vertexBuffer != null, bufferedMeshDetailed, bufferedMeshHeightFingerprint, ClientRingState.wallStyle(), ClientRingState.generatorSeed(), worldBottomY, RingWallShaderStyle.paletteColors(ClientRingState.wallStyle(), world), wallTextureView == null ? null : wallTextureKey);
+        var config = ClientRingState.config();
+        assert config != null;
+        MeshInputs meshInputs = new MeshInputs(RingGeometry.SURFACE_Y, worldBottomY + config.wallSettings().height(), RingWallShaderStyle.vertexColor(config.wallSettings(), ClientRingState.generatorSeed(), world), geometry.equals(bufferedGeometry) && atlas.worldHash() == bufferedWorldHash, vertexBuffer != null, bufferedMeshDetailed, bufferedMeshHeightFingerprint, config.wallSettings(), ClientRingState.generatorSeed(), worldBottomY, RingWallShaderStyle.paletteColors(config.wallSettings(), world), wallTextureView == null ? null : wallTextureKey);
         RingTerrainPreview preview = ClientRingState.terrainPreview();
         pendingTextureBuild = CompletableFuture.supplyAsync(() -> buildTexture(buildSnapshot, generation, profile, quality, meshInputs, preview), BUILD_WORKER);
         return null;
@@ -259,15 +245,14 @@ public final class RingSurfaceTextureRenderer {
     private static TextureBuild buildTexture(RingSurfaceBuildSnapshot sourceSnapshot, long generation, RingRenderProfile profile, RingLodQuality quality, MeshInputs inputs, RingTerrainPreview preview) {
         if (generation != textureBuildGeneration) throw new CancellationException("obsolete surface job");
         RingSurfaceBuildSnapshot displaySnapshot = quality == null || !sourceSnapshot.atlas().isComplete() || quality.sampleStep() <= sourceSnapshot.atlas().sampleStep() ? sourceSnapshot : new RingSurfaceBuildSnapshot(quality.displaySnapshot(sourceSnapshot.atlas()), sourceSnapshot.renderRevision());
-        RingSurfaceBuildSnapshot preparedSnapshot = displaySnapshot.resolveDetailedHeightFingerprint(inputs.wallHeightBlocks() > 0 ? inputs.savedStyle().thicknessBlocks() : 0);
+        RingSurfaceBuildSnapshot preparedSnapshot = displaySnapshot.resolveDetailedHeightFingerprint(inputs.savedStyle().height() > 0 ? inputs.savedStyle().thickness() : 0);
         RingTerrainAtlas atlas = preparedSnapshot.atlas();
-        long meshStarted = System.nanoTime();
         RingSurfaceGpu.PackedMesh packed = null;
         NativeImage[] wallImages = null;
         RingWallTexture.ContentKey nextWallTextureKey = null;
         try {
             if (shouldRebuild(inputs.sameAtlas(), inputs.hasMesh(), atlas.isComplete(), inputs.detailed(), preparedSnapshot.heightFingerprint(), inputs.fingerprint())) {
-                RingSurfaceMesh.Mesh mesh = RingSurfaceMesh.build(atlas.geometry(), atlas, atlas.isComplete(), inputs.referenceY(), inputs.wallTopY(), inputs.wallHeightBlocks(), inputs.savedStyle(), inputs.seed(), profile, quality == RingLodQuality.MEDIUM);
+                RingSurfaceMesh.Mesh mesh = RingSurfaceMesh.build(atlas.geometry(), atlas, atlas.isComplete(), inputs.referenceY(), inputs.wallTopY(), inputs.savedStyle(), inputs.seed(), profile, quality == RingLodQuality.MEDIUM);
                 packed = RingSurfaceGpu.packMesh(mesh, inputs.vertexColor());
                 int wallColumns = Math.min(16384, profile.textureColumns());
                 nextWallTextureKey = RingWallTexture.contentKey(atlas, inputs.savedStyle(), inputs.seed(), inputs.bottomY(), inputs.wallTopY(), wallColumns, inputs.palette());
@@ -573,9 +558,9 @@ public final class RingSurfaceTextureRenderer {
         }
     }
 
-    private record MeshInputs(int referenceY, int wallTopY, int wallHeightBlocks, int vertexColor, boolean sameAtlas,
+    private record MeshInputs(int referenceY, int wallTopY, int vertexColor, boolean sameAtlas,
                               boolean hasMesh, boolean detailed, long fingerprint,
-                              dev.ringworld.world.RingWallStyle savedStyle, long seed, int bottomY, int[] palette,
+                              WallSettings savedStyle, long seed, int bottomY, int[] palette,
                               RingWallTexture.ContentKey wallTextureKey) {
     }
 

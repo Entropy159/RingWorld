@@ -51,6 +51,7 @@ gradle.lifecycle.beforeProject {
         strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
         strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
         strictMaven("https://maven.kikugie.dev/snapshots", "KikuGie Snapshots", "dev.kikugie.fletching-table")
+        strictMaven("https://maven.entropy159.dev/releases", "Entropy159", "dev.entropy159")
     }
 }
 

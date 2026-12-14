@@ -7,7 +7,7 @@ import com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint;
 
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.world.RingSurfaceLod;
-import dev.ringworld.world.RingTerrainAtlas;
+import dev.ringworld.world.atlas.RingTerrainAtlas;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;

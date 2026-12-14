@@ -2,8 +2,10 @@ package dev.ringworld.client;
 
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingOrbitalDay;
-import dev.ringworld.world.RingSkyProfile;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import org.joml.Matrix4f;
 
 /**
  * Client-side local time for the orbital day cycle (experiment branch, 2026-11-22).
@@ -33,7 +35,8 @@ public final class RingLocalClock {
      * True when the RingWorld Overworld is active on this client with the orbital day cycle.
      */
     public static boolean orbitalActive() {
-        return ClientRingState.geometry() != null && ClientRingState.skyProfile().dayCycle() == RingSkyProfile.DayCycle.ORBITAL;
+        var config = ClientRingState.config();
+        return config != null && !config.skySettings().centeredSun();
     }
 
     /**
@@ -41,14 +44,15 @@ public final class RingLocalClock {
      * fraction (undoing the camera's local offset), y = 1 when active, z = cos(tilt). Shaders
      * subtract each fragment's own longitude share to get its local sun.
      */
-    public static org.joml.Matrix4f orbitalShaderParams(net.minecraft.client.multiplayer.ClientLevel world, org.joml.Matrix4f matrix) {
-        if (!orbitalActive() || world == null) return matrix.m20(0.0F).m21(0.0F).m22(0.0F);
+    public static Matrix4f orbitalShaderParams(ClientLevel world, Matrix4f matrix) {
+        var config = ClientRingState.config();
+        if (!orbitalActive() || world == null || config == null) return matrix.m20(0.0F).m21(0.0F).m22(0.0F);
         Minecraft client = Minecraft.getInstance();
-        net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
-        long offset = RingOrbitalDay.longitudeOffsetTicks(ClientRingState.geometry(), camera.position().x);
+        Camera camera = client.gameRenderer.mainCamera();
+        long offset = RingOrbitalDay.longitudeOffsetTicks(config.geometry(), camera.position().x);
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         double world_ = Math.floorMod(world.getOverworldClockTime() + offset, RingOrbitalDay.DAY_TICKS) + partial;
-        return matrix.m20((float) (world_ / RingOrbitalDay.DAY_TICKS)).m21(1.0F).m22((float) Math.cos(RingOrbitalDay.TILT_RADIANS));
+        return matrix.m20((float) (world_ / RingOrbitalDay.DAY_TICKS)).m21(1.0F).m22((float) Math.cos(config.skySettings().sunAngleZ()));
     }
 
     /**
@@ -59,7 +63,7 @@ public final class RingLocalClock {
         Minecraft client = Minecraft.getInstance();
         if (client == null || !client.isSameThread()) return rawTicks;
         RingGeometry geometry = ClientRingState.geometry();
-        net.minecraft.client.Camera camera = client.gameRenderer == null ? null : client.gameRenderer.mainCamera();
+        Camera camera = client.gameRenderer == null ? null : client.gameRenderer.mainCamera();
         double x = client.player == null ? 0.0 : camera != null ? camera.position().x : client.player.getX();
         return RingOrbitalDay.localTicks(geometry, rawTicks, x);
     }

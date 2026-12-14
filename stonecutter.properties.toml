@@ -16,3 +16,4 @@ mod.mc_releases = ["26.3"]
 
 # Per-version dependencies
 deps.fabric_api = "0.169.0+26.3"
+deps.entropylib = "1.0.8"

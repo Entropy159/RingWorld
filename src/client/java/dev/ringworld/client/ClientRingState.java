@@ -1,12 +1,18 @@
 package dev.ringworld.client;
 
+import dev.entropy159.lib.client.config.ClientConfig;
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.api.RingAxis;
 import dev.ringworld.api.RingWorldApi;
-import dev.ringworld.net.RingBuildingSettingsPayload;
+import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.net.RingTerrainAtlasMetadataPayload;
 import dev.ringworld.net.RingTerrainPreviewPayload;
-import dev.ringworld.world.*;
+import dev.ringworld.world.RingGeometry;
+import dev.ringworld.world.RingTerrainPreview;
+import dev.ringworld.world.RingTerrainPreviewStage;
+import dev.ringworld.world.atlas.RingAtlasCacheWriter;
+import dev.ringworld.world.atlas.RingTerrainAtlas;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -19,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,23 +34,9 @@ import java.util.function.Consumer;
  * Client copy of the immutable settings received during login.
  */
 public final class ClientRingState {
-    private static volatile RingGeometry geometry;
     private static volatile ResourceKey<Level> dimension;
-    private static volatile int wallHeightBlocks;
-    private static volatile int surfaceReferenceY;
-    private static volatile int terrainNoiseMapping;
-    private static volatile int settingsFormatVersion;
-    private static volatile RingWallStyle wallStyle = RingWallStyle.LEGACY;
-    private static volatile boolean outsideBuilding = true;
-    private static volatile boolean canControlBuilding;
-    private static volatile RingSkyProfile skyProfile = RingSkyProfile.DEFAULT;
-    private static volatile RingWorldGenerationSettings generationSettings = RingWorldGenerationSettings.DEFAULT;
     private static volatile long generatorSeed;
     private static volatile long layoutFingerprint;
-    @Nullable
-    private static volatile RingPosition cameraPosition;
-    private static volatile long cameraSeamCrossings;
-    private static volatile long seamCorrectionPackets;
     @Nullable
     private static volatile RingTerrainAtlas terrainAtlas;
     @Nullable
@@ -64,7 +55,7 @@ public final class ClientRingState {
     private static long lastTerrainAtlasPublishMillis;
     private static long terrainAtlasPendingSinceMillis;
     private static long lastTerrainAtlasChangeMillis;
-    private static Path cacheDirectory = Path.of("ringworld-cache");
+    private static final Path cacheDirectory = FabricLoader.getInstance().getGameDir().resolve("ringworld-cache");
     private static final RingAtlasCacheWriter CACHE_WRITER = new RingAtlasCacheWriter();
     private static CompletableFuture<Void> terrainAtlasSave;
 
@@ -72,32 +63,10 @@ public final class ClientRingState {
         RingAxis.installClientGeometry(level -> level instanceof ClientLevel clientLevel ? geometry(clientLevel) : null);
     }
 
-    /**
-     * Platform bootstrap supplies its game-local cache directory before login.
-     */
-    public static synchronized void configureCacheDirectory(Path directory) {
-        if (directory == null) throw new IllegalArgumentException("cache directory is required");
-        cacheDirectory = directory.toAbsolutePath().normalize();
-    }
-
-    public static void set(RingGeometry newGeometry, ResourceKey<Level> newDimension, int newWallHeightBlocks, int newSurfaceReferenceY, int newTerrainNoiseMapping, RingWallStyle newWallStyle, RingSkyProfile newSkyProfile, RingWorldGenerationSettings newGenerationSettings, long newGeneratorSeed, int newSettingsFormatVersion, long newLayoutFingerprint) {
-        geometry = newGeometry;
+    public static void set(ResourceKey<Level> newDimension, long newGeneratorSeed, long newLayoutFingerprint) {
         dimension = newDimension;
-        wallHeightBlocks = newWallHeightBlocks;
-        surfaceReferenceY = newSurfaceReferenceY;
-        terrainNoiseMapping = RingTerrainNoiseMapping.requireSupported(newTerrainNoiseMapping);
-        if (newSettingsFormatVersion < 1 || newSettingsFormatVersion > RingWorldSettings.FORMAT_VERSION) {
-            throw new IllegalArgumentException("Unsupported RingWorld settings format " + newSettingsFormatVersion);
-        }
-        settingsFormatVersion = newSettingsFormatVersion;
-        wallStyle = java.util.Objects.requireNonNull(newWallStyle, "wallStyle");
-        skyProfile = java.util.Objects.requireNonNull(newSkyProfile, "skyProfile");
-        generationSettings = java.util.Objects.requireNonNull(newGenerationSettings, "generationSettings");
         generatorSeed = newGeneratorSeed;
         layoutFingerprint = newLayoutFingerprint;
-        cameraPosition = null;
-        cameraSeamCrossings = 0;
-        seamCorrectionPackets = 0;
         terrainAtlas = null;
         pendingAtlasInstall = null;
         terrainPreview = null;
@@ -126,86 +95,27 @@ public final class ClientRingState {
     }
 
     @Nullable
+    public static RingWorldConfig config() {
+        return RingWorldApi.isRingWorld(Minecraft.getInstance().level) ? ClientConfig.getCurrent(RingWorldConfig.class) : null;
+    }
+
+    @Nullable
     public static RingGeometry geometry() {
         return geometry(Minecraft.getInstance().level);
     }
 
     @Nullable
     public static RingGeometry geometry(@Nullable ClientLevel world) {
-        return geometry != null && RingWorldApi.isRingWorld(world) ? geometry : null;
-    }
-
-    public static ResourceKey<Level> dimension() {
-        return dimension;
-    }
-
-    public static int wallHeightBlocks() {
-        return wallHeightBlocks;
-    }
-
-    public static int surfaceReferenceY() {
-        return surfaceReferenceY;
-    }
-
-    public static int terrainNoiseMapping() {
-        return terrainNoiseMapping;
-    }
-
-    public static RingWallStyle wallStyle() {
-        return wallStyle;
-    }
-
-    public static boolean outsideBuilding() {
-        return outsideBuilding;
-    }
-
-    public static boolean canControlBuilding() {
-        return canControlBuilding;
-    }
-
-    public static void setBuildingSettings(RingBuildingSettingsPayload payload) {
-        if (payload.fingerprint() != layoutFingerprint) return;
-        outsideBuilding = payload.enabled();
-        canControlBuilding = payload.canControl();
-    }
-
-    public static RingSkyProfile skyProfile() {
-        return skyProfile;
-    }
-
-    public static RingWorldGenerationSettings generationSettings() {
-        return generationSettings;
+        var config = config();
+        return config != null && RingWorldApi.isRingWorld(world) ? config.geometry() : null;
     }
 
     public static long generatorSeed() {
         return generatorSeed;
     }
 
-    public static void setSkyProfile(RingSkyProfile profile) {
-        skyProfile = Objects.requireNonNull(profile, "profile");
-    }
-
     public static long layoutFingerprint() {
         return layoutFingerprint;
-    }
-
-    /**
-     * Tracks the continuous client presentation chart. It also protects against a canonical
-     * correction from an older server without interpolating across the full
-     * circumference.
-     */
-    public static void updateCameraPosition(double canonicalX) {
-        RingGeometry currentGeometry = geometry();
-        if (currentGeometry == null) return;
-        RingPosition previous = cameraPosition;
-        if (previous == null) {
-            cameraPosition = RingPosition.fromPresentationX(canonicalX, currentGeometry);
-            return;
-        }
-        double nearest = currentGeometry.nearestImageX(canonicalX, previous.presentationX(currentGeometry));
-        RingPosition next = RingPosition.fromPresentationX(nearest, currentGeometry);
-        if (next.chartIndex() != previous.chartIndex()) cameraSeamCrossings++;
-        cameraPosition = next;
     }
 
     private static final ExecutorService CACHE_READER = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("RingWorld Atlas cache reader").factory());
@@ -214,7 +124,7 @@ public final class ClientRingState {
      * Accept previews immediately. Request tiles once this session's cache check finishes.
      */
     public static void installTerrainAtlas(RingTerrainAtlasMetadataPayload metadata, Consumer<Boolean> requestTiles) {
-        RingGeometry current = geometry;
+        RingGeometry current = geometry();
         if (current == null || metadata.tileSize() != RingTerrainAtlas.TILE_SIZE || metadata.revision() < 0L) return;
         var empty = new RingTerrainAtlas(current, metadata.dimension(), metadata.worldHash(), metadata.sampleStep());
         if (empty.columns() != metadata.columns() || empty.rows() != metadata.rows()) {
@@ -365,13 +275,6 @@ public final class ClientRingState {
     }
 
     /**
-     * Raw teardown assertion; unlike {@link #geometry()}, this does not depend on the active level.
-     */
-    public static boolean sessionCleared() {
-        return geometry == null && wallHeightBlocks == 0 && surfaceReferenceY == 0 && terrainNoiseMapping == 0 && settingsFormatVersion == 0 && wallStyle.equals(RingWallStyle.LEGACY) && skyProfile.equals(RingSkyProfile.DEFAULT) && outsideBuilding && !canControlBuilding && generationSettings.equals(RingWorldGenerationSettings.DEFAULT) && generatorSeed == 0L && layoutFingerprint == 0L && cameraPosition == null && cameraSeamCrossings == 0L && seamCorrectionPackets == 0L && terrainAtlas == null && terrainPreview == null && terrainPreviewStage == -1 && serverAtlasWorldHash == 0L && !hasServerAtlasWorldHash && terrainAtlasCachePath == null && !terrainAtlasDirty && !terrainAtlasPendingRender;
-    }
-
-    /**
      * Coalesces partial-cache writes while saving a newly completed atlas immediately.
      */
     public static void saveTerrainAtlasIfDue(boolean force) {
@@ -432,34 +335,10 @@ public final class ClientRingState {
         terrainAtlasPendingSinceMillis = 0L;
     }
 
-    /**
-     * Starts a fresh track after an intentional test-only long teleport.
-     */
-    public static void resetCameraContinuity(double logicalX) {
-        RingGeometry currentGeometry = geometry();
-        if (currentGeometry == null) return;
-        cameraPosition = RingPosition.fromPresentationX(logicalX, currentGeometry);
-        cameraSeamCrossings = 0;
-        seamCorrectionPackets = 0;
-    }
-
     public static void clear() {
         saveTerrainAtlasIfDue(true);
-        geometry = null;
-        wallHeightBlocks = 0;
-        surfaceReferenceY = 0;
-        terrainNoiseMapping = 0;
-        settingsFormatVersion = 0;
-        wallStyle = RingWallStyle.LEGACY;
-        skyProfile = RingSkyProfile.DEFAULT;
-        outsideBuilding = true;
-        canControlBuilding = false;
-        generationSettings = RingWorldGenerationSettings.DEFAULT;
         layoutFingerprint = 0L;
         generatorSeed = 0L;
-        cameraPosition = null;
-        cameraSeamCrossings = 0;
-        seamCorrectionPackets = 0;
         terrainAtlas = null;
         pendingAtlasInstall = null;
         terrainPreview = null;

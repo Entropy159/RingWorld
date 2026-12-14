@@ -25,6 +25,7 @@
   "accessWidener": "ringworld.ct",
   "depends": {
     "fabricloader": ">=0.20",
-    "minecraft": "${minecraft}"
+    "minecraft": "${minecraft}",
+    "entropy-lib": "${entropylib}"
   }
 }

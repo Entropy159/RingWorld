@@ -9,6 +9,10 @@ import net.minecraft.world.level.block.BedBlock;
  */
 public final class RingBuildingPlacement {
     public static boolean allows(boolean enabled, RingGeometry geometry, BlockPlaceContext context) {
-        return RingBuildingSettings.allows(enabled, geometry, context.getClickedPos().getZ()) && (!(context.getItemInHand().getItem() instanceof BlockItem item && item.getBlock() instanceof BedBlock) || RingBuildingSettings.allows(enabled, geometry, context.getClickedPos().relative(context.getHorizontalDirection()).getZ()));
+        return allows(enabled, geometry, context.getClickedPos().getZ()) && (!(context.getItemInHand().getItem() instanceof BlockItem item && item.getBlock() instanceof BedBlock) || allows(enabled, geometry, context.getClickedPos().relative(context.getHorizontalDirection()).getZ()));
+    }
+
+    public static boolean allows(boolean enabled, RingGeometry geometry, int z) {
+        return enabled || z >= geometry.minWidthZ() && z <= geometry.maxWidthZ();
     }
 }

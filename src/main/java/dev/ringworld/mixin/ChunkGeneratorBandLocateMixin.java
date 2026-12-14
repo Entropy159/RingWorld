@@ -4,8 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.datafixers.util.Pair;
 import dev.ringworld.api.RingWorldApi;
+import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.server.RingWorldServer;
-import dev.ringworld.world.RingGenerationBoundary;
 import dev.ringworld.world.RingGeometry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -33,9 +33,10 @@ public abstract class ChunkGeneratorBandLocateMixin {
     @WrapOperation(method = "getNearestGeneratedStructure(Ljava/util/Set;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/StructureManager;IIIZJLnet/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement;)Lcom/mojang/datafixers/util/Pair;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkGenerator;getStructureGeneratingAt(Ljava/util/Set;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/StructureManager;ZLnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement;Lnet/minecraft/world/level/ChunkPos;)Lcom/mojang/datafixers/util/Pair;"))
     private static Pair<BlockPos, Holder<Structure>> onlyOnTheBand(Set<Holder<Structure>> structures, LevelReader level, StructureManager manager, boolean skipKnown, StructurePlacement placement, ChunkPos chunk, Operation<Pair<BlockPos, Holder<Structure>>> original) {
         if (level instanceof ServerLevel server && RingWorldApi.isRingWorld(server)) {
+            int thickness = RingWorldConfig.get(server).wallSettings().thickness();
             RingGeometry geometry = RingWorldServer.geometryFor(server);
             int z = placement.getLocatePos(chunk).getZ();
-            if (z < geometry.minWidthZ() + RingGenerationBoundary.RIM_THICKNESS || z > geometry.maxWidthZ() - RingGenerationBoundary.RIM_THICKNESS)
+            if (z < geometry.minWidthZ() + thickness || z > geometry.maxWidthZ() - thickness)
                 return null;
         }
         return original.call(structures, level, manager, skipKnown, placement, chunk);

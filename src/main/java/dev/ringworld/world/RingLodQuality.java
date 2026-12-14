@@ -1,10 +1,14 @@
 package dev.ringworld.world;
 
+import dev.ringworld.world.atlas.RingTerrainAtlas;
+
 /**
  * Local display choices. These IDs are not saved generation settings or network values.
  */
 public enum RingLodQuality {
-    LOW("low", 8, 4096, 1024, 8), MEDIUM("medium", 2, 16384, 1024, 4), HIGH("high", 1, 32768, 2048, 1);
+    LOW("low", 8, 4096, 1024, 8),
+    MEDIUM("medium", 2, 16384, 1024, 4),
+    HIGH("high", 1, 32768, 2048, 1);
 
     private final String command;
     private final int sampleStep, columns, rows, meshStep;

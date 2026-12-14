@@ -1,19 +1,20 @@
 package dev.ringworld;
 
+import dev.entropy159.lib.config.PerDimensionConfig;
 import dev.kikugie.fletching_table.fabric.Entrypoint;
-import dev.ringworld.api.RingCompatibilityContract;
+import dev.ringworld.api.CompatIssues;
 import dev.ringworld.api.RingWorldApi;
+import dev.ringworld.config.RingWorldConfig;
+import dev.ringworld.config.wallpattern.*;
 import dev.ringworld.net.RingWorldNetworking;
-import dev.ringworld.server.RingTerrainAtlasServer;
 import dev.ringworld.server.RingWorldServer;
-import dev.ringworld.world.RingWorldConfig;
+import dev.ringworld.server.atlas.RingTerrainAtlasServer;
+import dev.ringworld.world.wall.RingWallPattern;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,11 +28,18 @@ public class RingWorldMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        RingWorldConfig.configureDirectory(FabricLoader.getInstance().getConfigDir());
-        logLoadedConflicts();
-        RingWorldConfig.load();
+        RingWallPattern.addPattern(new ClusteredWallPattern());
+        RingWallPattern.addPattern(new EngineeredWallPattern());
+        RingWallPattern.addPattern(new GradientWallPattern());
+        RingWallPattern.addPattern(new HybridWallPattern());
+        RingWallPattern.addPattern(new MasonryWallPattern());
+        RingWallPattern.addPattern(new PanelWallPattern());
+        RingWallPattern.addPattern(new StrataWallPattern());
+
+        PerDimensionConfig.registerDefault(new RingWorldConfig());
+
+        CompatIssues.check();
         RingWorldNetworking.registerPayloads();
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> RingTerrainAtlasServer.registerCommands(dispatcher));
         ServerTickEvents.END_LEVEL_TICK.register(world -> {
             RingWorldServer.tickRingWorld(world);
             if (RingWorldApi.isRingWorld(world)) RingTerrainAtlasServer.tick(world);
@@ -58,16 +66,5 @@ public class RingWorldMod implements ModInitializer {
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
-    }
-
-    public static void logLoadedConflicts() {
-        var loadedModIds = FabricLoader.getInstance().getAllMods().stream().map(container -> container.getMetadata().getId()).toList();
-        for (var conflict : RingCompatibilityContract.findLoadedConflicts(loadedModIds)) {
-            if (conflict.area() == RingCompatibilityContract.Area.SHADERS) {
-                LOGGER.warn("RingWorld shader compatibility with {} ({}): {}.", conflict.displayName(), conflict.modId(), conflict.reason());
-            } else {
-                LOGGER.error("Unsupported RingWorld combination detected: {} ({}): {}. " + "Remove it before reporting RingWorld rendering or topology defects.", conflict.displayName(), conflict.modId(), conflict.reason());
-            }
-        }
     }
 }
