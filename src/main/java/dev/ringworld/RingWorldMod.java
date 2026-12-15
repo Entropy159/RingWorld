@@ -11,6 +11,8 @@ import dev.ringworld.server.RingWorldServer;
 import dev.ringworld.server.atlas.RingTerrainAtlasServer;
 import dev.ringworld.world.wall.RingWallPattern;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -18,6 +20,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Optional;
 
 @Entrypoint
 public class RingWorldMod implements ModInitializer {
@@ -60,6 +64,12 @@ public class RingWorldMod implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             RingWorldServer.onPlayerJoined(handler.player);
+        });
+        ServerPlayerEvents.JOIN.register(player -> {
+            Optional.ofNullable(RingWorldConfig.get(player.level())).ifPresent(config -> config.sync(player));
+        });
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> {
+            Optional.ofNullable(RingWorldConfig.get(player.level())).ifPresent(config -> config.sync(player));
         });
         RingWorldNetworking.registerServer();
     }

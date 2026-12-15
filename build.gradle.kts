@@ -100,6 +100,9 @@ dependencies {
     if (sc.constants["worlds"] == true ) {
         modrinthBundle("mc-worlds")
     }
+    if (sc.constants["colorlight"] == true) {
+        modrinth("colorlight")
+    }
 }
 
 java {

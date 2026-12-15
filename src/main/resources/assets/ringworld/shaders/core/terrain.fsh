@@ -115,8 +115,7 @@ void main() {
     }
 #endif
 
-    color = ring_material_coverage(color, vertexColor, texCoord0,
-            ringIntrinsicDistance, ringHandoffDistance, ringWaterDistances);
+    color = ring_material_coverage(color, vertexColor, texCoord0, ringIntrinsicDistance, ringHandoffDistance, ringWaterDistances);
 
 #ifdef OIT_ALPHA_ONLY
     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);

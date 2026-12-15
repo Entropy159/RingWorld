@@ -160,13 +160,14 @@ public abstract class SkyRenderingMixin {
     private void ringworld$drawSun(RingSkyView view, float alpha, PoseStack matrices, float sunAngle, boolean orbital) {
         matrices.pushPose();
         if (orbital) {
-            if (view.settings().zBeforeY()) {
-                matrices.rotate(Axis.ZP.rotationDegrees(-view.settings().sunAngleZ()));
+            matrices.rotate(Axis.YP.rotationDegrees(-90.0F));
+            if (!view.settings().accurateSunAngle()) {
+                matrices.rotate(Axis.ZP.rotationDegrees(view.settings().sunAngleZ()));
             }
-            matrices.rotate(Axis.YP.rotationDegrees(-90.0F - view.settings().sunAngleY()));
+            matrices.rotate(Axis.YP.rotationDegrees(view.settings().sunAngleY()));
             matrices.rotate(Axis.XP.rotation(sunAngle));
-            if (!view.settings().zBeforeY()) {
-                matrices.rotate(Axis.ZP.rotationDegrees(-view.settings().sunAngleZ()));
+            if (view.settings().accurateSunAngle()) {
+                matrices.rotate(Axis.ZP.rotationDegrees(view.settings().sunAngleZ()));
             }
         } else {
             matrices.rotate(Axis.XP.rotation(view.starTilt()));

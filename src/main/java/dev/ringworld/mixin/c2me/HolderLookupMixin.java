@@ -1,7 +1,7 @@
 package dev.ringworld.mixin.c2me;
 
 //? if c2me {
-import dev.ringworld.server.C2meRingPeriod;
+/*import dev.ringworld.server.C2meRingPeriod;
 import net.minecraft.world.level.ChunkPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,4 +14,4 @@ public abstract class HolderLookupMixin {
         return this instanceof C2meRingPeriod chart && key instanceof ChunkPos pos ? chart.ringworld$canonical(pos) : key;
     }
 }
-//?}
+*///?}

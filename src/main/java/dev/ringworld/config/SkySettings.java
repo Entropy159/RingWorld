@@ -6,7 +6,8 @@ import org.joml.Vector3fc;
 import java.awt.*;
 import java.util.function.Function;
 
-public record SkySettings(SkyType skyType, float sunWidth, boolean centeredSun, boolean zBeforeY, float sunAngleY, float sunAngleZ,
+public record SkySettings(SkyType skyType, float sunWidth, boolean centeredSun, boolean accurateSunAngle, float sunAngleY,
+                          float sunAngleZ,
                           Color sunTintColor) {
     public static final SkySettings DEFAULT = new SkySettings(SkyType.ATMOSPHERE, -1, false, false, 0, 15, new Color(0, true));
 

@@ -72,8 +72,8 @@ vec4 ring_material_coverage(vec4 color, vec4 vertexColor, vec2 texCoord0,
             }
 #endif
             // Interpolate the contribution to the final pixel as opacity rises.
-            color.rgb = mix(color.rgb, atlasWater, waterMatch / max(matchedAlpha, 0.00001));
-            color.a = matchedAlpha;
+//            color.rgb = mix(color.rgb, atlasWater, waterMatch / max(matchedAlpha, 0.00001));
+//            color.a = matchedAlpha;
         }
     }
     return color;

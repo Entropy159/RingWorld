@@ -1,12 +1,8 @@
 package dev.ringworld.client.compat;
 
+import dev.ringworld.RingWorldMod;
 import net.minecraft.resources.Identifier;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.StringReader;
-import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
@@ -16,24 +12,20 @@ public final class SodiumTerrainShaders {
     // Hook the decoded position, preserving camera offsets and other provider-owned arithmetic.
     private static final Pattern DECODED_POSITION = Pattern.compile("(?m)^\\h*vec3\\h+position\\h*=\\s*[^;{}#]+;");
 
-    // Minecraft 26.2 supplies a live reader. Leave its ownership, contents and position
-    // alone for all shaders outside the adapter, including other mods' resources.
-    public static BufferedReader adaptReader(Identifier name, BufferedReader reader) throws IOException {
-        if (!isTerrainStage(name)) return reader;
-        try (reader) {
-            var source = new StringWriter();
-            reader.transferTo(source);
-            return new BufferedReader(new StringReader(adapt(name, source.toString())));
-        }
-    }
-
     private static boolean isTerrainStage(Identifier name) {
-        if (!name.getNamespace().equals("sodium")) return false;
+        //? if colorlight {
+        if (!name.getNamespace().equals("sodium") && !name.getNamespace().equals("colorlight")) return false;
+        //?} else {
+        /*if (!name.getNamespace().equals("sodium")) return false;
+         *///?}
         String path = name.getPath();
         if (path.startsWith("shaders/")) path = path.substring("shaders/".length());
         return switch (path) {
             case "blocks/block_layer_opaque.vsh", "core/block_layer_opaque.vsh",
                  "blocks/block_layer_opaque.fsh", "core/block_layer_opaque.fsh" -> true;
+            //? if colorlight {
+            case "blocks/colored_terrain.vsh", "blocks/colored_terrain.fsh" -> true;
+            //?}
             default -> false;
         };
     }
@@ -42,20 +34,30 @@ public final class SodiumTerrainShaders {
         if (!isTerrainStage(name)) return source;
         boolean vertex = name.getPath().endsWith(".vsh");
         if (source.contains("// RingWorld terrain adapter")) return source;
-        boolean engine = source.contains("#moj_import") || source.contains("#include");
-        boolean explicit = source.contains("layout(location = 0)");
+        //? if colorlight {
+        boolean colorlight = name.getNamespace().equals("colorlight");
+        //?} else {
+        /*boolean colorlight = false;
+         *///?}
+        if (colorlight) {
+            source = source.replace("\r\n", "\n");
+        }
         String direction = vertex ? "out" : "in";
+        int headerOffset = colorlight ? 7 : 4;
         String header = "\n// RingWorld terrain adapter\n" + include("render_uniforms")
                 + (vertex ? include("projection") : include("handoff"))
-                + (explicit ? "layout(location = 4) " : "") + direction + " vec4 ringworldDistances;\n";
-        header += (explicit ? "layout(location = 5) " : "") + direction + " vec2 ringWaterUv;\n";
-        if (!vertex)
-            header += "#ifndef OIT_ALPHA_ONLY\nuniform sampler2D u_LightTex;\n#define RING_WATER_LIGHTMAP u_LightTex\n#endif\n" + include("material");
+                + "layout(location = " + headerOffset + ") " + direction + " vec4 ringworldDistances;\n";
+        header += "layout(location = " + (headerOffset + 1) + ") " + direction + " vec2 ringWaterUv;\n";
+        if (!vertex) {
+            if (colorlight) {
+                header += "#ifndef OIT_ALPHA_ONLY\n#define RING_WATER_LIGHTMAP u_LightTex\n#endif\n" + include("material");
+            } else {
+                header += "#ifndef OIT_ALPHA_ONLY\nuniform sampler2D u_LightTex;\n#define RING_WATER_LIGHTMAP u_LightTex\n#endif\n" + include("material");
+            }
+        }
         if (vertex) {
-            header += engine
-                    ? (explicit ? "#include" : "#moj_import") + " <minecraft:globals.glsl>\n"
-                    : "uniform float RingWorldCameraY;\n";
-            String cameraY = engine ? "float(CameraBlockPos.y) - CameraOffset.y" : "RingWorldCameraY";
+            header += "#include" + " <minecraft:globals.glsl>\n";
+            String cameraY = "float(CameraBlockPos.y) - CameraOffset.y";
             var position = DECODED_POSITION.matcher(source);
             if (!position.find()) throw new IllegalStateException("Missing decoded terrain position");
             int endOfPosition = position.end();
@@ -81,55 +83,44 @@ public final class SodiumTerrainShaders {
                     }
                     """);
         } else {
-            source = replaceOnce(source, "    }\n#endif\n", """
+            String replacement1 = colorlight ? "    }\n    #endif\n" : "    }\n#endif\n";
+            source = replaceOnce(source, replacement1, """
                         }
                     #endif
                     color = ring_material_coverage(color, v_Color, v_TexCoord,
                             ringworldDistances.x, ringworldDistances.y, ringworldDistances.zw);
                     """);
-            if (explicit) {
-                source = replaceOnce(source, "vec4 calculateFinalColor(vec4 color) {", """
-                        vec4 calculateFinalColor(vec4 color) {
-                            if (RingWorldLayout.x != 0 && ringworldDistances.x >= 0.0) {
-                                color = ring_material_atmosphere(color, ringworldDistances.x, u_FogColor.rgb);
-                                color = _linearFog(color, v_FragDistance, u_FogColor,
-                                        u_EnvironmentFog, vec2(1.0e20, 1.0e21), 1.0);
-                        #ifdef OIT_ACCUMULATE
-                                color = sampleColorForAccumulation(color);
-                        #endif
-                                return color;
-                            }
-                        """);
-            } else {
-                source = replaceOnce(source, "fragColor = _linearFog(color, v_FragDistance, u_FogColor, u_EnvironmentFog, u_RenderFog, fadeFactor);", """
+            source = replaceOnce(source, "vec4 calculateFinalColor(vec4 color) {", """
+                    vec4 calculateFinalColor(vec4 color) {
                         if (RingWorldLayout.x != 0 && ringworldDistances.x >= 0.0) {
                             color = ring_material_atmosphere(color, ringworldDistances.x, u_FogColor.rgb);
-                            fragColor = _linearFog(color, v_FragDistance, u_FogColor,
+                            color = _linearFog(color, v_FragDistance, u_FogColor,
                                     u_EnvironmentFog, vec2(1.0e20, 1.0e21), 1.0);
-                        } else {
-                            fragColor = _linearFog(color, v_FragDistance, u_FogColor, u_EnvironmentFog, u_RenderFog, fadeFactor);
+                    #ifdef OIT_ACCUMULATE
+                            color = sampleColorForAccumulation(color);
+                    #endif
+                            return color;
                         }
-                        """);
-            }
+                    """);
         }
         // Definitions must precede calculateFinalColor as well as main, while
         // the renderer's own includes retain their normal preprocessing order.
         var imports = Pattern.compile("(?m)^#(?:import|moj_import|include) .*\\R").matcher(source);
+        if (colorlight) {
+            imports = Pattern.compile(vertex ? "uniform sampler2D u_LightTex; // The light map texture sampler\n#endif" : "#include <colorlight:colorlight_data.glsl>\n#endif").matcher(source);
+        }
         int end = -1;
         while (imports.find()) end = imports.end();
-        if (end < 0) throw new IllegalStateException("Missing Sodium shader imports");
-        dev.ringworld.RingWorldMod.LOGGER.info("RingWorld shared terrain contract applied to Sodium shader {}", name);
+        if (end < 0) {
+            RingWorldMod.LOGGER.info("Source:\n{}", source);
+            throw new IllegalStateException("Missing Sodium shader imports");
+        }
+        RingWorldMod.LOGGER.info("RingWorld shared terrain contract applied to Sodium shader {}", name);
         return source.substring(0, end) + header + source.substring(end);
     }
 
     private static String include(String name) {
-        String path = "/assets/ringworld/shaders/include/" + name + ".glsl";
-        try (var stream = SodiumTerrainShaders.class.getResourceAsStream(path)) {
-            if (stream == null) throw new IllegalStateException("Missing RingWorld shader " + path);
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8) + "\n";
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot read RingWorld shader " + path, e);
-        }
+        return "#include <" + RingWorldMod.MOD_ID + ":" + name + ".glsl>\n";
     }
 
     private static String replaceOnce(String source, String target, String replacement) {

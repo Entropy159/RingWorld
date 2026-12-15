@@ -22,12 +22,12 @@ void main() {
         discard;
     }
 #ifndef OIT_DEPTH_BOUNDS
-    color.a *= 1.0f - linear_fog_value(vertexDistance, 0, FogCloudsEnd);
+//    color.a *= 1.0f - linear_fog_value(vertexDistance, 0, FogCloudsEnd);
     if (RingWorldLayout.x != 0) {
         float fadeDistance = RingWorldCloudFade;
         float edgeDistance = fadeDistance;
         if (ringIntrinsicWorldZ < 0) {
-            edgeDistance = RingWorldAtmosphere2.z - ringIntrinsicWorldZ;
+            edgeDistance = -RingWorldAtmosphere2.z + ringIntrinsicWorldZ;
         } else {
             edgeDistance = RingWorldAtmosphere2.w - ringIntrinsicWorldZ;
         }

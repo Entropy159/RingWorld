@@ -14,6 +14,13 @@ result = [
   "maven.modrinth:VSNURh3q:uJXIGMNg"
 ]
 
+[[colorlight]]
+key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
+result = [
+  # https://modrinth.com/project/DbLWxVRd/version/xtOs5mdq
+  "maven.modrinth:DbLWxVRd:xtOs5mdq"
+]
+
 [[mc-worlds]]
 key = { platform = "modrinth", versions = [ "26.3" ], loaders = [ "FABRIC" ] }
 result = [

@@ -1,7 +1,7 @@
 package dev.ringworld.mixin.c2me;
 
 //? if c2me {
-import dev.ringworld.server.C2meRingPeriod;
+/*import dev.ringworld.server.C2meRingPeriod;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -20,4 +20,4 @@ public abstract class PeriodMixin implements C2meRingPeriod {
         period = chunks;
     }
 }
-//?}
+*///?}

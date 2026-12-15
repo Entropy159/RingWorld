@@ -11,7 +11,8 @@ stonecutter parameters {
     constants["iris"] = false
     constants["dh"] = false
     constants["c2me"] = false
-    constants["worlds"] = true
+    constants["worlds"] = false
+    constants["colorlight"] = true
 
     swaps["mod_id"] = "\"${properties["mod.id"]}\";"
     swaps["mod_version"] = "\"${properties["mod.version"]}\";"

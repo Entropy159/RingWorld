@@ -1,6 +1,7 @@
 package dev.ringworld.client.mixin;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import dev.ringworld.client.ClientRingState;
@@ -33,7 +34,21 @@ import java.util.Optional;
 public abstract class RingFrameUniformsMixin implements RingRenderUniforms.SkyViewSource {
     //vec4 = 16, float = 4
     @Unique
-    private static final int RINGWORLD_GLOBALS_SIZE = (12 * 16) + (1 * 4);
+    private static final int RINGWORLD_GLOBALS_SIZE = new Std140SizeCalculator()
+            .putIVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putVec4()
+            .putFloat()
+            .get();
 
     @Unique
     private static final Identifier RINGWORLD_BLOCK_ATLAS = net.minecraft.data.AtlasIds.BLOCKS;
