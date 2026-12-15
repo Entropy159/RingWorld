@@ -46,7 +46,7 @@ public abstract class ChunkRenderingDataPreparerMixin {
     @Unique
     private static Frustum wrap(Frustum frustum) {
         if (frustum instanceof CurvedRingFrustum) return frustum;
-        RingGeometry geometry = ClientRingState.terrainGeometry();
+        RingGeometry geometry = ClientRingState.geometry();
         Minecraft client = Minecraft.getInstance();
         if (geometry == null || client.gameRenderer == null || !client.gameRenderer.mainCamera().isInitialized())
             return frustum;

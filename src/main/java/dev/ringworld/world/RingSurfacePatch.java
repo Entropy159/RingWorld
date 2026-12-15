@@ -1,5 +1,7 @@
 package dev.ringworld.world;
 
+import dev.ringworld.config.WallSettings;
+
 import java.util.Arrays;
 import java.util.BitSet;
 
@@ -75,7 +77,7 @@ public final class RingSurfacePatch {
     }
 
     private record Layout(int segments, int bands, int step, boolean splitDetail, double referenceY,
-                          double wallTop, int wallHeight, RingWallStyle style, long seed,
+                          double wallTop, WallSettings style, long seed,
                           int vertexArgb, int pageSize) { }
 
     private final Columns columns;
@@ -94,20 +96,20 @@ public final class RingSurfacePatch {
 
     static RingSurfacePatch plan(Input input, RingTerrainAtlas atlas, int segments, int bands,
                                  boolean detailed, boolean splitDetail, double referenceY,
-                                 double wallTop, int wallHeight, RingWallStyle style, long seed) {
+                                 double wallTop, WallSettings style, long seed) {
         if (input == null || input.atlas != atlas || !detailed || !atlas.isComplete()
                 || input.pageSize <= 0 || input.pageSize % (bands * 6) != 0) return FULL;
         int perPage = input.pageSize / (bands * 6);
         if (segments <= perPage) return FULL;
         Layout layout = new Layout(segments, bands, atlas.sampleStep(), splitDetail,
-                referenceY, wallTop, wallHeight, style, seed, input.color, input.pageSize);
+                referenceY, wallTop, style, seed, input.color, input.pageSize);
         RingSurfacePatch prior = input.displayed;
         BitSet skip = new BitSet();
         Object[] current = input.columns.groups;
         if (prior != null && layout.equals(prior.layout) && current.length == prior.columns.groups.length) {
             // Complete fixed pages can remain in place even at the last crest.
             int ground = Math.multiplyExact(segments, bands * 6);
-            int wallStride = wallHeight > 0 ? RingSurfaceMesh.wallVerticesPerSegment(style) : 0;
+            int wallStride = style.height() > 0 ? RingSurfaceMesh.wallVerticesPerSegment(style) : 0;
             int fixed = Math.addExact(ground, Math.multiplyExact(segments, wallStride));
             skip.set(0, fixed / input.pageSize);
             for (int group = 0; group < current.length && !skip.isEmpty(); group++) {

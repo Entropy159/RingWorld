@@ -1,11 +1,14 @@
 package dev.ringworld.world;
 
 import java.io.*;
+import java.nio.ByteBuffer;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
-/** Coarse surface colours from a seed or a completed world shown until authoritative Atlas cells arrive. */
+/**
+ * Coarse surface colours from a seed or a completed world shown until authoritative Atlas cells arrive.
+ */
 public final class RingTerrainPreview {
     public static final int FORMAT_VERSION = 1;
     public static final int MAX_COLUMNS = 4096;
@@ -72,7 +75,7 @@ public final class RingTerrainPreview {
                 }
                 int i = z * width + x;
                 rgb[i] = ((r + 8) >> 4) << 16 | ((g + 8) >> 4) << 8 | ((b + 8) >> 4);
-                elevation[i] = (short)Math.max(0, (y + 8) >> 4);
+                elevation[i] = (short) Math.max(0, (y + 8) >> 4);
             }
         }
         return new RingTerrainPreview(snapshot.worldHash(), width, height, rgb, elevation, false);
@@ -92,13 +95,13 @@ public final class RingTerrainPreview {
         short[] y = new short[w * h];
         for (int z = 0; z < h; z++) {
             double v = (z + 0.5) / sz - 0.5;
-            int row = (int)Math.floor(v);
+            int row = (int) Math.floor(v);
             int north = Math.max(row, 0) * columns;
             int south = Math.min(row + 1, rows - 1) * columns;
             double fz = weight(v - row);
             for (int x = 0; x < w; x++) {
                 double u = (x + 0.5) / sx - 0.5;
-                int col = (int)Math.floor(u);
+                int col = (int) Math.floor(u);
                 int left = col < 0 ? columns - 1 : col;
                 int right = col + 1 == columns ? 0 : col + 1;
                 double fx = weight(u - col);
@@ -107,7 +110,7 @@ public final class RingTerrainPreview {
                 rgb[i] = channel(a, b, c, d, fx, fz, 16) << 16
                         | channel(a, b, c, d, fx, fz, 8) << 8
                         | channel(a, b, c, d, fx, fz, 0);
-                y[i] = (short)interpolate(heights[a] & 65535, heights[b] & 65535,
+                y[i] = (short) interpolate(heights[a] & 65535, heights[b] & 65535,
                         heights[c] & 65535, heights[d] & 65535, fx, fz);
             }
         }
@@ -126,7 +129,7 @@ public final class RingTerrainPreview {
     private static int interpolate(int a, int b, int c, int d, double fx, double fz) {
         double north = a + fx * (b - a);
         double south = c + fx * (d - c);
-        return (int)(north + fz * (south - north) + 0.5);
+        return (int) (north + fz * (south - north) + 0.5);
     }
 
     public long worldHash() {
@@ -185,7 +188,7 @@ public final class RingTerrainPreview {
                 row.clear();
                 for (int i = start; i < start + columns; i++) {
                     int rgb = colors[i];
-                    row.putShort(heights[i]).put((byte)(rgb >>> 16)).putShort((short)rgb);
+                    row.putShort(heights[i]).put((byte) (rgb >>> 16)).putShort((short) rgb);
                 }
                 output.write(row.array());
             }

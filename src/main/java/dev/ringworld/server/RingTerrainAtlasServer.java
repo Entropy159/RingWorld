@@ -109,7 +109,9 @@ public final class RingTerrainAtlasServer {
         }
     }
 
-    /** One bounded, disposable overview per world for cold subscribers. */
+    /**
+     * One bounded, disposable overview per world for cold subscribers.
+     */
     private static void prepareOverview(ServerLevel world, RingTerrainAtlas atlas) {
         PreviewJob previous = PREVIEW_JOBS.get(world);
         if (previous != null) {
@@ -164,8 +166,12 @@ public final class RingTerrainAtlasServer {
                                        byte[] encoded) {
         if (job.cancelled || PREVIEW_JOBS.get(world) != job) return;
         RingTerrainAtlas current;
-        try { current = RingAtlasPregenerationService.atlas(world); }
-        catch (IllegalStateException ignored) { job.cancel(); return; }
+        try {
+            current = RingAtlasPregenerationService.atlas(world);
+        } catch (IllegalStateException ignored) {
+            job.cancel();
+            return;
+        }
         if (current.worldHash() != job.worldHash || current.isComplete()) {
             job.cancel();
             return;
@@ -186,10 +192,10 @@ public final class RingTerrainAtlasServer {
     }
 
     public static void requestTiles(ServerPlayer player, long worldHash, long clientRevision, boolean cacheComplete, long cacheFingerprint) {
-        ServerLevel level = player.level();
+        ServerLevel overworld = player.level();
         RingTerrainAtlas atlas;
         try {
-            atlas = RingAtlasPregenerationService.atlas(level);
+            atlas = RingAtlasPregenerationService.atlas(overworld);
         } catch (IllegalStateException ignored) {
             return;
         }
@@ -214,7 +220,7 @@ public final class RingTerrainAtlasServer {
                     player.getName().getString(), clientRevision, repair.size());
         } else if (cold) {
             if (stream.awaitingOverview() && !Boolean.getBoolean("ringworld.disableSeedPreview")
-                    && transport.canSend(player, RingTerrainPreviewPayload.ID)) {
+                    && ServerPlayNetworking.canSend(player, RingTerrainPreviewPayload.TYPE)) {
                 prepareOverview(overworld, atlas);
             } else {
                 stream.awaitingOverview = false;
@@ -289,8 +295,11 @@ public final class RingTerrainAtlasServer {
 
     private static void streamTiles(ServerLevel world) {
         RingTerrainAtlas atlas;
-        try { atlas = RingAtlasPregenerationService.atlas(world); }
-        catch (IllegalStateException ignored) { return; }
+        try {
+            atlas = RingAtlasPregenerationService.atlas(world);
+        } catch (IllegalStateException ignored) {
+            return;
+        }
         // A stage can take tens of seconds. Stop its own future as soon
         // as the live Atlas is complete, even without players or a callback.
         PreviewJob preview = PREVIEW_JOBS.get(world);
@@ -300,7 +309,8 @@ public final class RingTerrainAtlasServer {
         TileBatch batch = null;
         for (ServerPlayer player : world.players()) {
             ClientStream stream = STREAMS.get(player.getUUID());
-            if (stream == null || stream.world != world || !transport.canSend(player, RingTerrainAtlasTilePayload.ID)) continue;
+            if (stream == null || stream.world != world || !ServerPlayNetworking.canSend(player, RingTerrainAtlasTilePayload.TYPE))
+                continue;
             if (stream.awaitingOverview()) {
                 PreviewJob job = PREVIEW_JOBS.get(world);
                 if (job == null || job.cancelled || !job.overview || job.worldHash != atlas.worldHash()
@@ -308,7 +318,7 @@ public final class RingTerrainAtlasServer {
                     stream.awaitingOverview = false;
                 } else if (job.latestData != null) {
                     stream.awaitingOverview = false;
-                    if (transport.canSend(player, RingTerrainPreviewPayload.ID)) {
+                    if (ServerPlayNetworking.canSend(player, RingTerrainPreviewPayload.TYPE)) {
                         sendPreviewPayload(player, atlas.worldHash(), job.latestData, job.latestStage);
                     }
                 }
@@ -328,9 +338,11 @@ public final class RingTerrainAtlasServer {
         }
     }
 
-    /** One world, one server tick. The two loader transports read these bytes
+    /**
+     * One world, one server tick. The two loader transports read these bytes
      * without mutating them. Keep at most two players' tile budgets even if
-     * everyone is streaming a different area. */
+     * everyone is streaming a different area.
+     */
     static final class TileBatch {
         private final RingTerrainAtlas atlas;
         private final Map<RingAtlasPregenerationService.TileCoordinate, byte[]> encoded = new HashMap<>();
@@ -383,7 +395,9 @@ public final class RingTerrainAtlasServer {
             this.committedRevision = committedRevision;
         }
 
-        boolean awaitingOverview() { return awaitingOverview; }
+        boolean awaitingOverview() {
+            return awaitingOverview;
+        }
 
         void queueChange(RingAtlasPregenerationService.TileCoordinate tile) {
             // Pending initial tiles will be read live. Newly populated or already-sent tiles need delivery.
@@ -426,7 +440,9 @@ public final class RingTerrainAtlasServer {
         private byte[] latestData;
         private RingTerrainPreviewStage latestStage;
 
-        PreviewJob(long worldHash) { this(worldHash, false, 0L); }
+        PreviewJob(long worldHash) {
+            this(worldHash, false, 0L);
+        }
 
         PreviewJob(long worldHash, boolean overview, long fingerprint) {
             this.worldHash = worldHash;
@@ -434,8 +450,10 @@ public final class RingTerrainAtlasServer {
             this.fingerprint = fingerprint;
         }
 
-        /** Seed stages belong to incomplete worlds. A cold download's
-         * overview instead belongs to a complete Atlas. */
+        /**
+         * Seed stages belong to incomplete worlds. A cold download's
+         * overview instead belongs to a complete Atlas.
+         */
         boolean retireIfObsolete(long currentHash, boolean complete) {
             if (!cancelled && currentHash == worldHash && complete == overview) return false;
             cancel();

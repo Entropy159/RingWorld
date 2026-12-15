@@ -50,7 +50,7 @@ public final class RingWorldClient implements ClientModInitializer {
             }
             ClientRingState.set(payload.dimension(), payload.seed(), fingerprint);
         }));
-        ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasMetadataPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.installTerrainAtlas(payload, cacheComplete -> {
+        ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasMetadataPayload.TYPE, (payload, context) -> context.client().execute(() -> ClientRingState.installTerrainAtlas(payload, request -> {
             if (!ClientPlayNetworking.canSend(RingTerrainAtlasRequestPayload.TYPE)) {
                 var handler = context.client().getConnection();
                 if (handler != null) {
@@ -59,7 +59,7 @@ public final class RingWorldClient implements ClientModInitializer {
                 return;
             }
             if (RingWorldClientConfig.get().fullAtlas()) {
-                ClientPlayNetworking.send(new RingTerrainAtlasRequestPayload(payload.dimension(), payload.worldHash(), ClientRingState.terrainAtlasDurableRevision(), cacheComplete, payload.contentFingerprint()));
+                ClientPlayNetworking.send(request);
             }
         })));
         ClientPlayNetworking.registerGlobalReceiver(RingTerrainAtlasTilePayload.TYPE, (payload, context) -> context.client().execute(() -> {
@@ -84,7 +84,6 @@ public final class RingWorldClient implements ClientModInitializer {
 
     public static void clearSession() {
         RingSurfaceTextureRenderer.clear();
-        RingDistortionTuning.clearSession();
         ClientRingState.clear();
     }
 }

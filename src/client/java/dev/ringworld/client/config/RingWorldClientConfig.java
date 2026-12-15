@@ -14,6 +14,7 @@ public class RingWorldClientConfig extends ClientConfig {
     private RingLodQuality atlasQuality = RingLodQuality.HIGH;
     private boolean enableAtlas = true;
     private boolean atlasSeedOnly = false;
+    private int distortionChunks = 3;
 
     @Override
     public String getFileName() {
@@ -46,6 +47,10 @@ public class RingWorldClientConfig extends ClientConfig {
 
     public boolean fullAtlas() {
         return enableAtlas() && !atlasSeedOnly();
+    }
+
+    public int distortionChunks() {
+        return distortionChunks;
     }
 
     public static RingWorldClientConfig get() {

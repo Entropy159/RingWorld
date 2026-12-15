@@ -10,8 +10,10 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 
-/** Conservative bounds of a run of complete triangles, in the coordinates
- * of the actual position stream. Do not include its padding or index data. */
+/**
+ * Conservative bounds of a run of complete triangles, in the coordinates
+ * of the actual position stream. Do not include its padding or index data.
+ */
 record RingSurfacePageBounds(float minX, float maxX, float minY, float maxY,
                              float minZ, float maxZ, double inner, double outer,
                              float lowFloor, float highFloor) {
@@ -50,13 +52,17 @@ record RingSurfacePageBounds(float minX, float maxX, float minY, float maxY,
         return List.copyOf(bounds);
     }
 
-    /** Respect a partial layer interval even when the adjacent run is hidden. */
+    /**
+     * Respect a partial layer interval even when the adjacent run is hidden.
+     */
     static int nextVisible(BitSet hidden, int first) {
         int group = first / GROUP;
         return hidden == null || !hidden.get(group) ? first : hidden.nextClearBit(group) * GROUP;
     }
 
-    /** Called at a visible triangle. Never merge across a GPU buffer boundary. */
+    /**
+     * Called at a visible triangle. Never merge across a GPU buffer boundary.
+     */
     static int visibleCount(BitSet hidden, int first, int end) {
         int count = Math.min(end - first, PAGE - first % PAGE);
         if (hidden == null) return count;
@@ -85,7 +91,7 @@ record RingSurfacePageBounds(float minX, float maxX, float minY, float maxY,
             // every adjacent crown. Mirror groundV in ring_surface.vsh.
             float v = data.getFloat(p + 16);
             if (Math.abs(v) >= 4.0F) {
-                float floor = (float)Math.floor(v * 0.5) - Math.copySign(2.0F, v);
+                float floor = (float) Math.floor(v * 0.5) - Math.copySign(2.0F, v);
                 lo = Math.min(lo, floor);
                 hi = Math.max(hi, floor);
             }
@@ -100,14 +106,14 @@ record RingSurfacePageBounds(float minX, float maxX, float minY, float maxY,
      * The matrix is captured before the physical ring rotation/translation.
      */
     static BitSet behindEye(RingSurfacePageKey[] pages, Matrix4fc view, RingGeometry geometry,
-                          Vec3 eye, int worldTop, boolean correction) {
+                            Vec3 eye, int worldTop, boolean correction) {
         // The draw callback may run later. Its mask belongs to this view
         // and must cover every page, including large and High meshes.
         BitSet hidden = new BitSet(pages.length * (PAGE / GROUP));
         double radius = geometry.radius();
-        if (geometry.toroidal() || radius > 65536.0 || Math.abs(eye.x) > 1048576.0
+        if (radius > 65536.0 || Math.abs(eye.x) > 1048576.0
                 || Math.abs(eye.z) > 1048576.0 || Math.abs(eye.y) > 65536.0
-                || (correction && radius < worldTop - geometry.surfaceReferenceY() + 2.0 * MAX_CORE)) {
+                || (correction && radius < worldTop - RingGeometry.SURFACE_Y + 2.0 * MAX_CORE)) {
             return hidden;
         }
         double angle = geometry.wrapX(eye.x) / radius;

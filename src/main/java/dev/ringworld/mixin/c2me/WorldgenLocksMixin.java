@@ -1,7 +1,7 @@
 package dev.ringworld.mixin.c2me;
 
 //? if c2me {
-/*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.ringworld.server.C2meRingPeriod;
 import net.minecraft.world.level.ChunkPos;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,4 +30,4 @@ public abstract class WorldgenLocksMixin {
         return ChunkPos.pack(((C2meRingPeriod) manager).ringworld$canonicalX(ChunkPos.getX(key)), ChunkPos.getZ(key));
     }
 }
-*///?}
+//?}

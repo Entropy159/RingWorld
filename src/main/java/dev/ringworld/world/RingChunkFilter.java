@@ -6,30 +6,23 @@ import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.world.level.ChunkPos;
 import org.jspecify.annotations.NonNull;
 
-/** A bounded periodic view window; generation width does not limit player builds. */
+import java.util.function.Consumer;
+
+/**
+ * A bounded periodic view window; generation width does not limit player builds.
+ */
 public record RingChunkFilter(ChunkPos center, int logicalCenterX,
                               int viewDistance, int circumferenceChunks,
                               int minChunkZ, int maxChunkZ) implements ChunkTrackingView {
-    public RingChunkFilter(ChunkPos center, int logicalCenterX, int viewDistance, int circumferenceChunks,
-                           int minChunkZ, int maxChunkZ) {
-        this(center, logicalCenterX, viewDistance, circumferenceChunks, minChunkZ, maxChunkZ);
-    }
-
     public RingChunkFilter(ChunkPos logicalCenter, int viewDistance, RingGeometry geometry) {
         this(logicalCenter, logicalCenter.x(), viewDistance, geometry.circumferenceChunks(),
                 geometry.minChunkZ(), geometry.maxChunkZ());
     }
 
-    public RingChunkFilter(ChunkPos logicalCenter, int viewDistance, int circumferenceChunks,
-                           int minChunkZ, int maxChunkZ) {
-        this(new ChunkPos(Math.floorMod(logicalCenter.x(), circumferenceChunks), logicalCenter.z()),
-                logicalCenter.x(), viewDistance, circumferenceChunks, minChunkZ, maxChunkZ);
-    }
-
     public RingChunkFilter {
         if (circumferenceChunks <= 0) throw new IllegalArgumentException("circumferenceChunks must be positive");
         if (minChunkZ > maxChunkZ) throw new IllegalArgumentException("invalid width chunk bounds");
-        center = new ChunkPos(Math.floorMod(center.x(), circumferenceChunks), toroidal ? Math.floorMod(center.z(), maxChunkZ + 1) : center.z());
+        center = new ChunkPos(Math.floorMod(center.x(), circumferenceChunks), center.z());
     }
 
     @Override
@@ -58,7 +51,7 @@ public record RingChunkFilter(ChunkPos center, int logicalCenterX,
             int lastZ = center.z() + extent;
             for (int z = firstZ; z <= lastZ; z++) {
                 if (!contains(x, z)) continue;
-                long packed = ChunkPos.pack(x, toroidal ? Math.floorMod(z, maxChunkZ + 1) : z);
+                long packed = ChunkPos.pack(x, z);
                 if (emitted.add(packed)) consumer.accept(ChunkPos.unpack(packed));
             }
         }

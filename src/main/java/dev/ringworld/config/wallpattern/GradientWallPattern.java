@@ -11,10 +11,10 @@ public class GradientWallPattern extends RingWallPattern {
     }
 
     @Override
-    public int getRoll(WallSettings settings, int x, int canonicalX, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse) {
+    public int getRoll(WallSettings settings, int x, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse) {
         int normalY = y - minY;
         float height = Math.clamp(normalY / (float) settings.height(), 0, 1);
-        int random = RingWallPattern.materialNoise(worldSeed, RingWallPattern.MATERIAL_FINE_SALT, canonicalX, y, depth, settings.palette(), PRECISION);
+        int random = RingWallPattern.materialNoise(worldSeed, RingWallPattern.MATERIAL_FINE_SALT, x, y, depth, settings.palette(), PRECISION);
         int t = total - 1;
         double value = t * height;
         int lower = (int) value;

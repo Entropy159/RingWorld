@@ -156,13 +156,13 @@ public final class RingSurfaceGpu {
     public static void draw(Minecraft client, RenderTarget target, RingSurfaceBuffers mesh, java.util.BitSet hidden, int vertexCount, int[] offsets, int first, int end,
                             GpuTextureView current, GpuTextureView previous, GpuTextureView walls, GpuBufferSlice transforms, GpuBuffer alternateUniforms, boolean deferred) {
         //? if iris {
-        if (deferred) {
+        /*if (deferred) {
             dev.ringworld.client.compat.IrisAtlasTarget.schedule(() ->
                     drawNow(client, target, mesh, hidden, vertexCount, offsets, first, end,
                             current, previous, walls, transforms, alternateUniforms));
             return;
         }
-        //?}
+        *///?}
         drawNow(client, target, mesh, hidden, vertexCount, offsets, first, end, current, previous, walls, transforms, alternateUniforms);
     }
 

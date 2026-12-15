@@ -1,7 +1,7 @@
 package dev.ringworld.mixin;
 
+import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
-import dev.ringworld.world.RingChunkCoordinates;
 import dev.ringworld.world.RingChunkLevelContext;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingTicketStorageAccess;
@@ -26,9 +26,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(ServerChunkCache.class)
 abstract class ServerChunkManagerMixin implements RingTicketStorageAccess {
-    @Shadow @Final private TicketStorage ticketStorage;
+    @Shadow
+    @Final
+    private TicketStorage ticketStorage;
 
-    @Override public void ringworld$bindTickets(RingGeometry geometry) {
+    @Override
+    public void ringworld$bindTickets(RingGeometry geometry) {
         ((RingTicketStorageAccess) ticketStorage).ringworld$bindTickets(geometry);
     }
 
@@ -75,7 +78,7 @@ abstract class ServerChunkManagerMixin implements RingTicketStorageAccess {
     @Redirect(method = "runDistanceManagerUpdates", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/DistanceManager;runAllUpdates(Lnet/minecraft/server/level/ChunkMap;)Z"))
     private boolean updatePeriodicChunkGraph(DistanceManager manager, ChunkMap loadingManager) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
-        if (!(world instanceof ServerLevel serverWorld) || !RingWorldServer.periodic(serverWorld)) {
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
             if (RingChunkLevelContext.activeGeometry() == null) return manager.runAllUpdates(loadingManager);
             return RingChunkLevelContext.run(null, () -> manager.runAllUpdates(loadingManager));
         }

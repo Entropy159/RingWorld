@@ -8,7 +8,6 @@ import dev.ringworld.world.RingTerrainAtlas;
 import dev.ringworld.world.RingWallPattern;
 
 import java.util.Arrays;
-import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntUnaryOperator;
 
@@ -28,8 +27,10 @@ public final class RingWallTexture {
         return new ContentKey(atlas.geometry(), style, seed, bottom, top, columns, Arrays.hashCode(palette), terrainHash);
     }
 
-    /** Four independent strips; stop before a mip would merge different wall faces. */
-    static NativeImage[] buildMipmapped(RingTerrainAtlas atlas, RingWallStyle style, long seed,
+    /**
+     * Four independent strips; stop before a mip would merge different wall faces.
+     */
+    static NativeImage[] buildMipmapped(RingTerrainAtlas atlas, WallSettings style, long seed,
                                         int bottom, int top, int columns, int[] palette,
                                         BooleanSupplier cancelled) {
         int rows = 1;
@@ -51,7 +52,9 @@ public final class RingWallTexture {
         }
     }
 
-    /** The row belongs to the builder and remains valid only during the call. */
+    /**
+     * The row belongs to the builder and remains valid only during the call.
+     */
     @FunctionalInterface
     interface RowSink {
         void write(int level, int y, int[] pixels, int start);
@@ -59,7 +62,7 @@ public final class RingWallTexture {
 
     // The north and south strips share their base material. Only the two inner
     // faces have relief, with independent features and sampled ground heights.
-    static void writeRows(RingTerrainAtlas atlas, RingWallStyle style, long seed, int bottom, int top,
+    static void writeRows(RingTerrainAtlas atlas, WallSettings style, long seed, int bottom, int top,
                           int columns, int rows, int[] palette, BooleanSupplier cancelled, RowSink sink) {
         if (rows < 1 || Integer.bitCount(rows) != 1 || columns < 1) {
             throw new IllegalArgumentException("positive width and power-of-two strip height required");
@@ -67,34 +70,28 @@ public final class RingWallTexture {
         int circumference = atlas.geometry().circumferenceBlocks();
         int height = Math.max(1, top - bottom);
         int[] xs = new int[columns];
-        for (int col = 0; col < columns; col++) xs[col] = (int)((col + 0.5) * circumference / columns);
+        for (int col = 0; col < columns; col++) xs[col] = (int) ((col + 0.5) * circumference / columns);
         int[][] north = rowPairs(columns, rows);
-        int[][] south = rowPairs(columns, rows);
         for (int firstStrip = 0; firstStrip < 4; firstStrip += 2) {
-            int depth = firstStrip == 0 ? style.thicknessBlocks() - 1 : 0;
+            int depth = firstStrip == 0 ? style.thickness() - 1 : 0;
             var materials = new IntUnaryOperator[columns];
             for (int col = 0; col < columns; col++) {
-                materials[col] = RingWallPattern.materialColumn(style, xs[col], depth, circumference, seed);
+                int finalCol = col;
+                materials[col] = y -> RingWallPattern.materialRoll(style, xs[finalCol], y, bottom, depth, circumference, seed);
             }
-            boolean relief = firstStrip == 0 && depth > 0 && RingIndustrialElements.enabled(style);
-            Motif[] left = relief ? motifs(atlas, style, seed, bottom, xs, 0) : null;
-            Motif[] right = relief ? motifs(atlas, style, seed, bottom, xs, 1) : null;
             int previousY = bottom - 1;
             for (int row = 0; row < rows; row++) {
-                if (cancelled.getAsBoolean()) throw new java.util.concurrent.CancellationException("obsolete wall texture");
-                int y = bottom + (int)((row + 0.5) * height / rows);
+                if (cancelled.getAsBoolean())
+                    throw new java.util.concurrent.CancellationException("obsolete wall texture");
+                int y = bottom + (int) ((row + 0.5) * height / rows);
                 int start = (row & 1) * columns;
                 if (y == previousY) {
                     System.arraycopy(north[0], columns - start, north[0], start, columns);
-                    if (relief) System.arraycopy(south[0], columns - start, south[0], start, columns);
                 } else {
                     for (int col = 0; col < columns; col++) {
                         int roll = materials[col].applyAsInt(y);
                         int base = 0xFF000000 | palette[roll];
-                        north[0][start + col] = relief && left[col] != null
-                                ? left[col].color(y, top, style.thicknessBlocks(), palette, base) : base;
-                        if (relief) south[0][start + col] = right[col] != null
-                                ? right[col].color(y, top, style.thicknessBlocks(), palette, base) : base;
+                        north[0][start + col] = base;
                     }
                     previousY = y;
                 }
@@ -105,11 +102,10 @@ public final class RingWallTexture {
                     int offset = (line & 1) * (north[level].length / 2);
                     if (level > 0) {
                         RingSurfaceLod.downsampleOpaquePair(north[level - 1], north[level], offset);
-                        if (relief) RingSurfaceLod.downsampleOpaquePair(south[level - 1], south[level], offset);
                     }
                     int stripHeight = rows >> level;
                     sink.write(level, firstStrip * stripHeight + line, north[level], offset);
-                    sink.write(level, (firstStrip + 1) * stripHeight + line, relief ? south[level] : north[level], offset);
+                    sink.write(level, (firstStrip + 1) * stripHeight + line, north[level], offset);
                     if ((line & 1) == 0) break;
                 }
             }
@@ -120,52 +116,5 @@ public final class RingWallTexture {
         int[][] pairs = new int[Integer.numberOfTrailingZeros(rows) + 1][];
         for (int level = 0; level < pairs.length; level++) pairs[level] = new int[2 * Math.max(1, columns >> level)];
         return pairs;
-    }
-
-    private static Motif[] motifs(RingTerrainAtlas atlas, RingWallStyle style, long seed,
-                                  int bottom, int[] xs, int side) {
-        var g = atlas.geometry();
-        int inset = style.thicknessBlocks() + 3;
-        int anchor = side == 0 ? g.minWidthZ() + inset : g.maxWidthZ() - inset;
-        Motif[] result = new Motif[xs.length];
-        int center = -1;
-        int base = bottom;
-        for (int i = 0; i < xs.length; i++) {
-            var feature = RingIndustrialElements.feature(xs[i], g.circumferenceBlocks(), seed, side);
-            if (!RingIndustrialElements.intersects(feature, 1 - style.thicknessBlocks(),
-                    RingIndustrialElements.MAX_RELIEF)) continue;
-            if (center != feature.centerX()) {
-                center = feature.centerX();
-                base = featureBase(atlas, feature, anchor, bottom);
-            }
-            result[i] = new Motif(feature, base);
-        }
-        return result;
-    }
-
-    private record Motif(RingIndustrialElements.Feature feature, int base) {
-        int color(int y, int top, int thickness, int[] palette, int background) {
-            if (y < base || y >= base + 33) return background;
-            for (int relief = RingIndustrialElements.MAX_RELIEF; relief >= -Math.min(3, thickness - 1); relief--) {
-                int roll = RingIndustrialElements.roll(feature, y - base, top - base, relief, thickness);
-                if (roll >= 0) {
-                    int rgb = palette[roll];
-                    if (relief >= 0) return 0xFF000000 | rgb;
-                    return 0xFF000000 | (int)((rgb >>> 16 & 255) * 0.48F) << 16
-                            | (int)((rgb >>> 8 & 255) * 0.48F) << 8 | (int)((rgb & 255) * 0.48F);
-                }
-                if (roll == RingIndustrialElements.UNCHANGED && relief == 0) break;
-            }
-            return background;
-        }
-    }
-
-    private static int featureBase(RingTerrainAtlas atlas, RingIndustrialElements.Feature feature,
-                                   int anchorZ, int bottom) {
-        int base = bottom;
-        for (int dx : new int[]{-18, 0, 18}) {
-            var sample = atlas.sample(feature.centerX() + dx, anchorZ);
-            base = Math.max(base, sample.coverage() > 0 ? (int)Math.ceil(sample.height()) + 1 : 64);
-        }
     }
 }

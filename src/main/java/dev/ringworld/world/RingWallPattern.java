@@ -1,8 +1,9 @@
 package dev.ringworld.world;
 
 import dev.ringworld.config.WallSettings;
+import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.function.IntUnaryOperator;
+import java.util.HashMap;
 
 /**
  * Pure deterministic sampling for periodic rim materials and top-edge decay.
@@ -22,7 +23,7 @@ public abstract class RingWallPattern {
         this.id = id;
     }
 
-    public abstract int getRoll(WallSettings settings, int x, int canonicalX, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse);
+    public abstract int getRoll(WallSettings settings, int x, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse);
 
     public int collapseDepth(WallSettings settings, int x, int depth, int circumference, long worldSeed) {
         if (settings.decay() == 0) return 0;
@@ -59,7 +60,7 @@ public abstract class RingWallPattern {
         int fine = materialNoise(worldSeed, MATERIAL_FINE_SALT, canonicalX, y, depth, style.palette(), total);
         int coarse = materialNoise(worldSeed, MATERIAL_COARSE_SALT, Math.floorDiv(canonicalX, 7), Math.floorDiv(y, 5), Math.floorDiv(depth, 2), style.palette(), total);
 
-        return style.pattern().getRoll(style, x, canonicalX, y, minY, depth, circumference, worldSeed, total, fine, coarse);
+        return style.pattern().getRoll(style, canonicalX, y, minY, depth, circumference, worldSeed, total, fine, coarse);
     }
 
     /**
@@ -70,10 +71,6 @@ public abstract class RingWallPattern {
     public static int topCollapseDepth(WallSettings style, int x, int depth, int circumference, long worldSeed) {
         if (depth < 0) throw new IllegalArgumentException("wall depth must be non-negative");
         return style.pattern().collapseDepth(style, x, depth, circumference, worldSeed);
-    }
-
-    public static boolean blockPresent(WallSettings style, int x, int y, int depth, int wallTopExclusive, int circumference, long worldSeed) {
-        return y < wallTopExclusive - topCollapseDepth(style, x, depth, circumference, worldSeed);
     }
 
     public static double unitNoise2d(long seed, int x, int depth) {

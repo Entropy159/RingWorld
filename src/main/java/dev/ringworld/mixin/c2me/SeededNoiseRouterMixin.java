@@ -1,7 +1,7 @@
 package dev.ringworld.mixin.c2me;
 
 //? if c2me {
-/*import dev.ringworld.world.RingSourceNoiseRouter;
+import dev.ringworld.world.RingSourceNoiseRouter;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.objectweb.asm.Opcodes;
@@ -32,4 +32,4 @@ public abstract class SeededNoiseRouterMixin implements RingSourceNoiseRouter {
         return seeded;
     }
 }
-*///?}
+//?}

@@ -52,7 +52,7 @@ final class RingAtlasRepair {
             result.commitRevision(revision);
             return result;
         }
-        send.accept(new RingTerrainAtlasRequestPayload(target.worldHash(), 0L, false, target.contentFingerprint()));
+        send.accept(new RingTerrainAtlasRequestPayload(target.dimension(), target.worldHash(), 0L, false, target.contentFingerprint()));
         return null;
     }
 }

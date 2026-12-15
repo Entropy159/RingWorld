@@ -3,6 +3,7 @@ package dev.ringworld.client.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.ringworld.client.ClientRingState;
+import dev.ringworld.client.RingDistortionTuning;
 import dev.ringworld.client.render.RingRenderAnchor;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingObjectTransform;
@@ -88,7 +89,7 @@ public abstract class EntityRenderManagerMixin {
                 return;
             }
         }
-        RingObjectTransform transform = dev.ringworld.client.RingDistortionTuning.object(geometry, cameraState.pos, x, y, z);
+        RingObjectTransform transform = RingDistortionTuning.object(geometry, cameraState.pos, x, y, z);
         Vec3 localPosition = transform.cameraLocalPosition();
         matrices.translate(localPosition.x, localPosition.y, localPosition.z);
         // Entity renderers apply their normal yaw/pose transforms after this

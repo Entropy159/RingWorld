@@ -51,6 +51,7 @@ public final class RingNoiseRouter implements DfRewriteRule {
         @Override
         public @NonNull DensitySampler compileSampler(@NonNull CompileContext compiler) {
             DensitySampler delegate = input.compileSampler(compiler);
+            var edges = RingTerrainColumns.create(delegate, input instanceof BlendedNoise);
             return new DensitySampler() {
                 @Override
                 public float sampleValue(@NonNull SamplerContext context, int x, int y, int z) {
@@ -59,11 +60,22 @@ public final class RingNoiseRouter implements DfRewriteRule {
 
                 @Override
                 public void sampleVolume(@NonNull SamplerContext context, @NonNull DensityBuffer output, @NonNull DensityVolume volume) {
+                    var columns = RingPreviewColumns.forVolume(delegate, input instanceof BlendedNoise, volume);
+                    boolean sharedEdges = columns == null && edges != null && RingTerrainColumns.supports(volume);
                     int index = 0;
                     for (int z = 0; z < volume.sizeZ(); z++)
                         for (int x = 0; x < volume.sizeX(); x++) {
                             int sourceX = volume.blockX(x), sourceZ = volume.blockZ(z);
                             int mappedX = coordinates.noiseX(sourceX, sourceZ), mappedZ = coordinates.noiseZ(sourceX, sourceZ);
+                            if (columns != null) {
+                                index = columns.write(context, output, index, volume, mappedX, mappedZ);
+                                continue;
+                            }
+                            int slot = sharedEdges ? RingTerrainColumns.slot(sourceX, sourceZ) : -1;
+                            if (slot >= 0) {
+                                index = edges.write(context, output, index, volume, mappedX, mappedZ, slot);
+                                continue;
+                            }
                             for (int y = 0; y < volume.sizeY(); y++)
                                 output.set(index++, delegate.sampleValue(context, mappedX, volume.blockY(y), mappedZ));
                         }

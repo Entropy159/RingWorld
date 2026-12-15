@@ -10,7 +10,9 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import java.util.function.IntFunction;
 
-/** Boundary operations performed during chunk generation, never live ticks. */
+/**
+ * Boundary operations performed during chunk generation, never live ticks.
+ */
 public final class RingGenerationBoundary {
     /**
      * Increment when rim placement/material semantics change.
@@ -82,7 +84,7 @@ public final class RingGenerationBoundary {
         for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
             for (int i = 0; i < columns.length; i++) {
                 int depth = rimDepthAtZ(geometry, style, firstZ + i);
-                columns[i] = rimColumn(style, x, depth, top, circumference, worldSeed);
+                columns[i] = rimColumn(style, x, depth, chunk.getMinY(), top, circumference, worldSeed);
             }
             // Keep the original write order, including air above broken bays.
             for (int y = chunk.getMinY(); y < top; y++) {
@@ -101,10 +103,10 @@ public final class RingGenerationBoundary {
         }
     }
 
-    static RimColumn rimColumn(RingWallStyle style, int x, int depth, int top,
+    static RimColumn rimColumn(WallSettings style, int x, int depth, int bottom, int top,
                                int circumference, long seed) {
         int collapse = RingWallPattern.topCollapseDepth(style, x, depth, circumference, seed);
-        return new RimColumn(top - collapse, materials(style, x, depth, circumference, seed));
+        return new RimColumn(top - collapse, y -> style.getFromRoll(RingWallPattern.materialRoll(style, x, y, bottom, depth, circumference, seed)));
     }
 
     /**
@@ -117,14 +119,12 @@ public final class RingGenerationBoundary {
         int firstZ = Math.max(cp.getMinBlockZ(), geometry.minWidthZ());
         int lastZ = Math.min(cp.getMaxBlockZ(), geometry.maxWidthZ());
         for (int x = cp.getMinBlockX(); x <= cp.getMaxBlockX(); x++) {
-            IntFunction<BlockState> material = null;
             for (int z = firstZ; z <= lastZ; z++) {
                 pos.set(x, y, z);
                 if (!chunk.getBlockState(pos).is(Blocks.BEDROCK)) continue;
                 // Fold the wall's vertical pattern across the underside from each rim.
                 int patternY = y + Math.min(z - geometry.minWidthZ(), geometry.maxWidthZ() - z);
-                if (material == null) material = materials(style, x, 0, geometry.circumferenceBlocks(), seed);
-                chunk.setBlockState(pos, material.apply(patternY), 0);
+                chunk.setBlockState(pos, style.getFromRoll(RingWallPattern.materialRoll(style, x, patternY, chunk.getMinY(), 0, geometry.circumferenceBlocks(), seed)), 0);
             }
         }
     }
@@ -136,6 +136,6 @@ public final class RingGenerationBoundary {
         int lowDepth = z - geometry.minWidthZ();
         if (lowDepth >= 0 && lowDepth < style.thickness()) return lowDepth;
         int highDepth = geometry.maxWidthZ() - z;
-        return highDepth >= 0 && highDepth < style.thicknessBlocks() ? highDepth : -1;
+        return highDepth >= 0 && highDepth < style.thickness() ? highDepth : -1;
     }
 }

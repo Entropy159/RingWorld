@@ -9,8 +9,8 @@ public class EngineeredWallPattern extends RingWallPattern {
     }
 
     @Override
-    public int getRoll(WallSettings settings, int x, int canonicalX, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse) {
-        return RingWallPattern.panelRoll(settings, canonicalX, y, depth, worldSeed, fine, total);
+    public int getRoll(WallSettings settings, int x, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse) {
+        return RingWallPattern.panelRoll(settings, x, y, depth, worldSeed, fine, total);
     }
 
     @Override

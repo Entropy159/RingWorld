@@ -79,6 +79,7 @@ void main() {
     bool water = surfaceUv.x < 0.0;
     if (water) surfaceUv.x = -1.0 - surfaceUv.x;
     bool replacement = surfaceUv.x >= 8.0;
+    float capAlpha = replacement ? ring_layer_weight(handoffDistance) : 1.0;
     bool covered = surfaceUv.x >= 4.0 && !replacement;
     // Retain the distant single surface outside the transition neighbourhood.
     // Near coverage continues to use the regular native-to-Atlas fade below.
@@ -112,6 +113,7 @@ void main() {
     vec2 wallDx = dFdx(wallUv);
     vec2 wallDy = dFdy(wallUv);
 
+    float circumference = float(RingWorldLayout.y);
     // Camera-relative X is continuous through the seam on the near arc.
     vec3 surfacePoint = vec3(chartOffset.x, RingWorldVertical.w - intrinsicHeight, intrinsicWidth);
     vec3 pointDx = dFdx(surfacePoint);

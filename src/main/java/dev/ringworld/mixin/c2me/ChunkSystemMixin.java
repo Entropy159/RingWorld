@@ -1,7 +1,7 @@
 package dev.ringworld.mixin.c2me;
 
 //? if c2me {
-/*import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.C2meRingPeriod;
 import dev.ringworld.server.RingWorldServer;
@@ -46,4 +46,4 @@ public abstract class ChunkSystemMixin implements C2meRingPeriod {
         ((C2meRingPeriod) holder).ringworld$setPeriod(ringworld$period());
     }
 }
-*///?}
+//?}

@@ -9,7 +9,7 @@ public class ClusteredWallPattern extends RingWallPattern {
     }
 
     @Override
-    public int getRoll(WallSettings settings, int x, int canonicalX, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse) {
+    public int getRoll(WallSettings settings, int x, int y, int minY, int depth, int circumference, long worldSeed, int total, int fine, int coarse) {
         return RingWallPattern.blend(coarse, fine, 72, total);
     }
 }

@@ -1,11 +1,11 @@
 package dev.ringworld.server;
 
 //? if c2me {
-/*import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
-/^*
+/**
  * Per-world circumference in chunks, published to asynchronous C2ME workers.
- ^/
+ */
 public interface C2meRingPeriod {
     int ringworld$period();
 
@@ -21,4 +21,4 @@ public interface C2meRingPeriod {
         return x == pos.x() ? pos : new ChunkPos(x, pos.z());
     }
 }
-*///?}
+//?}
