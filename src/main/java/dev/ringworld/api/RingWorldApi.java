@@ -3,10 +3,15 @@ package dev.ringworld.api;
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.world.RingGeometry;
+import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
@@ -15,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class RingWorldApi {
     public static final TagKey<DimensionType> RING_DIMENSION_TAG = TagKey.create(Registries.DIMENSION_TYPE, RingWorldMod.id("ring"));
+    private static ResourceKey<Biome> OUTSIDE_BIOME = Biomes.THE_VOID;
 
     public static boolean isRingWorld(Level world) {
         return world != null && world.dimensionTypeRegistration().is(RING_DIMENSION_TAG);
@@ -26,6 +32,14 @@ public final class RingWorldApi {
             throw new IllegalArgumentException("World is not a RingWorld");
         }
         return settings.geometry();
+    }
+
+    public static void setOutsideBiome(ResourceKey<Biome> biome) {
+        OUTSIDE_BIOME = biome;
+    }
+
+    public static Holder<Biome> getOutsideBiome(RegistryAccess access) {
+        return access.getOrThrow(OUTSIDE_BIOME);
     }
 
     /**

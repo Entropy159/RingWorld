@@ -22,6 +22,18 @@ public class RingWorldConfig extends SyncedPerDimensionConfig {
     private boolean pregenAtlas = true;
     private boolean allowBuildingOutside = true;
 
+    public RingWorldConfig() {
+    }
+
+    public RingWorldConfig(int width, int circumference, WallSettings wallSettings, SkySettings skySettings, boolean pregenAtlas, boolean allowBuildingOutside) {
+        this.width = width;
+        this.circumference = circumference;
+        this.wallSettings = wallSettings;
+        this.skySettings = skySettings;
+        this.pregenAtlas = pregenAtlas;
+        this.allowBuildingOutside = allowBuildingOutside;
+    }
+
     @Override
     public String getFileName() {
         return RingWorldMod.MOD_ID;

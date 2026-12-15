@@ -26,6 +26,6 @@
   "depends": {
     "fabricloader": ">=0.20",
     "minecraft": "${minecraft}",
-    "entropy-lib": "${entropylib}"
+    "entropy-lib": ">=${entropylib}"
   }
 }
