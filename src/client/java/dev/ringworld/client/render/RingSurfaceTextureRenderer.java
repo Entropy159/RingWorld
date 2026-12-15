@@ -17,7 +17,7 @@ import dev.ringworld.client.compat.DhAtlasSupport;
 import dev.ringworld.client.config.RingWorldClientConfig;
 import dev.ringworld.config.WallSettings;
 import dev.ringworld.world.*;
-import dev.ringworld.world.atlas.RingTerrainAtlas;
+import dev.ringworld.world.RingTerrainAtlas;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

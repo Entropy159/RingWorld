@@ -1,7 +1,7 @@
 package dev.ringworld.client;
 
 import dev.ringworld.client.config.RingWorldClientConfig;
-import dev.ringworld.world.atlas.RingAtlasHudProgress;
+import dev.ringworld.world.RingAtlasHudProgress;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;

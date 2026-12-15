@@ -1,7 +1,6 @@
 package dev.ringworld.server;
 
 import dev.ringworld.RingWorldMod;
-import dev.ringworld.server.atlas.RingAtlasPregenerationService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;

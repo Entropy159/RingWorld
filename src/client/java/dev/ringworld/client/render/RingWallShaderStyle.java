@@ -1,7 +1,6 @@
 package dev.ringworld.client.render;
 
 import dev.ringworld.config.WallSettings;
-import dev.ringworld.world.wall.RingGenerationBoundary;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 

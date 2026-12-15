@@ -2,7 +2,6 @@ package dev.ringworld.world;
 
 import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.config.WallSettings;
-import dev.ringworld.world.wall.RingGenerationBoundary;
 
 /**
  * Stable identity for every immutable value that changes canonical terrain or

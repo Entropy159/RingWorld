@@ -10,7 +10,7 @@ stonecutter parameters {
     constants["sodium"] = true
     constants["iris"] = false
     constants["dh"] = false
-    constants["c2me"] = false
+    constants["c2me"] = true
     constants["worlds"] = false
     constants["colorlight"] = true
 

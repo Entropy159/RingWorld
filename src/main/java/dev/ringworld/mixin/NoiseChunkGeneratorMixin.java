@@ -4,7 +4,7 @@ import dev.ringworld.config.WallSettings;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingRandomStateAccess;
 import dev.ringworld.world.RingWorldGeneratorAccess;
-import dev.ringworld.world.wall.RingGenerationBoundary;
+import dev.ringworld.world.RingGenerationBoundary;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.StructureManager;

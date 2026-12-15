@@ -1,7 +1,5 @@
 package dev.ringworld.world;
 
-import dev.ringworld.world.atlas.RingTerrainAtlas;
-
 import java.util.Arrays;
 
 /**

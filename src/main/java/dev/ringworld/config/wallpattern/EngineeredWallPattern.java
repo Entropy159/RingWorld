@@ -1,7 +1,7 @@
 package dev.ringworld.config.wallpattern;
 
 import dev.ringworld.config.WallSettings;
-import dev.ringworld.world.wall.RingWallPattern;
+import dev.ringworld.world.RingWallPattern;
 
 public class EngineeredWallPattern extends RingWallPattern {
     public EngineeredWallPattern() {

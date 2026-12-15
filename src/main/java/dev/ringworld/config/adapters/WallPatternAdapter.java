@@ -3,7 +3,7 @@ package dev.ringworld.config.adapters;
 import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
-import dev.ringworld.world.wall.RingWallPattern;
+import dev.ringworld.world.RingWallPattern;
 
 import java.io.IOException;
 

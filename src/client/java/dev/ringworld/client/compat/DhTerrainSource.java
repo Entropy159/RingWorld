@@ -10,7 +10,7 @@ import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhAp
 import dev.ringworld.RingWorldMod;
 import dev.ringworld.client.ClientRingState;
 import dev.ringworld.client.render.RingSurfaceTextureRenderer;
-import dev.ringworld.world.atlas.RingTerrainAtlas;
+import dev.ringworld.world.RingTerrainAtlas;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

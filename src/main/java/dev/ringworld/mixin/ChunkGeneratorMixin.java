@@ -3,7 +3,7 @@ package dev.ringworld.mixin;
 import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingWorldGeneratorAccess;
-import dev.ringworld.world.wall.RingGenerationBoundary;
+import dev.ringworld.world.RingGenerationBoundary;
 import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;

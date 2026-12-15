@@ -1,7 +1,7 @@
 package dev.ringworld.config;
 
 import dev.ringworld.config.wallpattern.EngineeredWallPattern;
-import dev.ringworld.world.wall.RingWallPattern;
+import dev.ringworld.world.RingWallPattern;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 

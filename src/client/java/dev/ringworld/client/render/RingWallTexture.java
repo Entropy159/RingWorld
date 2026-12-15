@@ -4,8 +4,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.ringworld.config.WallSettings;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingSurfaceLod;
-import dev.ringworld.world.atlas.RingTerrainAtlas;
-import dev.ringworld.world.wall.RingWallPattern;
+import dev.ringworld.world.RingTerrainAtlas;
+import dev.ringworld.world.RingWallPattern;
 
 import java.util.Arrays;
 import java.util.concurrent.CancellationException;

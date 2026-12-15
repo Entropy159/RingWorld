@@ -1,7 +1,7 @@
 package dev.ringworld.mixin;
 
 import dev.ringworld.server.RingWorldServer;
-import dev.ringworld.server.atlas.RingAtlasPregenerationService;
+import dev.ringworld.server.RingAtlasPregenerationService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;

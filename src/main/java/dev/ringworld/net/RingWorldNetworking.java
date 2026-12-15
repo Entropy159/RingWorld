@@ -1,6 +1,6 @@
 package dev.ringworld.net;
 
-import dev.ringworld.server.atlas.RingTerrainAtlasServer;
+import dev.ringworld.server.RingTerrainAtlasServer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
