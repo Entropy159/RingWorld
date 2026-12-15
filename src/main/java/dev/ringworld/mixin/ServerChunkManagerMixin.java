@@ -1,16 +1,20 @@
 package dev.ringworld.mixin;
 
-import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.server.RingWorldServer;
+import dev.ringworld.world.RingChunkCoordinates;
 import dev.ringworld.world.RingChunkLevelContext;
 import dev.ringworld.world.RingGeometry;
+import dev.ringworld.world.RingTicketStorageAccess;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.TicketStorage;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -21,9 +25,18 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * dependencies, and worldgen neighbour reads use the same ring topology.
  */
 @Mixin(ServerChunkCache.class)
-public abstract class ServerChunkManagerMixin {
-    @ModifyVariable(method = {"getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;", "getChunkNow(II)Lnet/minecraft/world/level/chunk/LevelChunk;"}, at = @At("HEAD"), argsOnly = true, name = "x")
-    private int canonicalChunkX(int chunkX) {
+abstract class ServerChunkManagerMixin implements RingTicketStorageAccess {
+    @Shadow @Final private TicketStorage ticketStorage;
+
+    @Override public void ringworld$bindTickets(RingGeometry geometry) {
+        ((RingTicketStorageAccess) ticketStorage).ringworld$bindTickets(geometry);
+    }
+
+    @ModifyVariable(
+            method = {"getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+                    "getChunkNow(II)Lnet/minecraft/world/level/chunk/LevelChunk;"},
+            at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private int ringworld$canonicalChunkX(int chunkX) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
         if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
             return chunkX;
@@ -62,8 +75,9 @@ public abstract class ServerChunkManagerMixin {
     @Redirect(method = "runDistanceManagerUpdates", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/DistanceManager;runAllUpdates(Lnet/minecraft/server/level/ChunkMap;)Z"))
     private boolean updatePeriodicChunkGraph(DistanceManager manager, ChunkMap loadingManager) {
         Level world = ((ServerChunkCache) (Object) this).getLevel();
-        if (!(world instanceof ServerLevel serverWorld) || !RingWorldApi.isRingWorld(serverWorld)) {
-            return manager.runAllUpdates(loadingManager);
+        if (!(world instanceof ServerLevel serverWorld) || !RingWorldServer.periodic(serverWorld)) {
+            if (RingChunkLevelContext.activeGeometry() == null) return manager.runAllUpdates(loadingManager);
+            return RingChunkLevelContext.run(null, () -> manager.runAllUpdates(loadingManager));
         }
         RingGeometry geometry = RingWorldServer.geometryFor(serverWorld);
         return RingChunkLevelContext.run(geometry, () -> manager.runAllUpdates(loadingManager));

@@ -44,6 +44,7 @@ public abstract class ServerWorldMixin {
         ServerLevel world = (ServerLevel) (Object) this;
         if (!RingWorldApi.isRingWorld(world)) return;
         RingGeometry geometry = RingWorldServer.attachWorldGeometry(world);
+        ((RingTicketStorageAccess) world.getChunkSource()).ringworld$bindTickets(geometry);
         ((RingEntityManagerAccess) entityManager).ringworld$setGeometry(geometry);
         ((RingTickSchedulerAccess) blockTicks).ringworld$setGeometry(geometry);
         ((RingTickSchedulerAccess) fluidTicks).ringworld$setGeometry(geometry);

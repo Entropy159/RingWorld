@@ -76,12 +76,14 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks) {
     }
 
     public double wrapX(double canonicalX) {
+        if (canonicalX >= 0.0 && canonicalX < circumferenceBlocks) return canonicalX;
         double result = canonicalX % circumferenceBlocks;
         return result < 0.0 ? result + circumferenceBlocks : result;
     }
 
     public int wrapBlockX(int canonicalX) {
-        return Math.floorMod(canonicalX, circumferenceBlocks);
+        return canonicalX >= 0 && canonicalX < circumferenceBlocks
+                ? canonicalX : Math.floorMod(canonicalX, circumferenceBlocks);
     }
 
     public BlockPos wrapBlockPos(BlockPos pos) {
@@ -212,12 +214,17 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks) {
         int firstCardinal = (int) Math.ceil(minAngle / (Math.PI / 2.0));
         int lastCardinal = (int) Math.floor(maxAngle / (Math.PI / 2.0));
         int sampleCount = 2 + Math.max(0, lastCardinal - firstCardinal + 1);
+        double bottomRadius = physicalRadiusAt(canonicalBounds.minY);
+        double topRadius = physicalRadiusAt(canonicalBounds.maxY);
         for (int sample = 0; sample < sampleCount; sample++) {
-            double angle = sample == 0 ? startAngle : sample == 1 ? endAngle : (firstCardinal + sample - 2) * (Math.PI / 2.0);
-            for (double y : new double[]{canonicalBounds.minY, canonicalBounds.maxY}) {
-                double pointRadius = physicalRadiusAt(y);
-                double localX = pointRadius * Math.sin(angle);
-                double localY = cameraRadius - pointRadius * Math.cos(angle);
+            double angle = sample == 0 ? startAngle
+                    : sample == 1 ? endAngle
+                    : (firstCardinal + sample - 2) * (Math.PI / 2.0);
+            double sin = Math.sin(angle), cos = Math.cos(angle);
+            for (int end = 0; end < 2; end++) {
+                double pointRadius = end == 0 ? bottomRadius : topRadius;
+                double localX = pointRadius * sin;
+                double localY = cameraRadius - pointRadius * cos;
                 minX = Math.min(minX, localX);
                 maxX = Math.max(maxX, localX);
                 minY = Math.min(minY, localY);

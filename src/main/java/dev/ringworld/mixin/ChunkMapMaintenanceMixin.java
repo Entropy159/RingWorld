@@ -2,6 +2,8 @@ package dev.ringworld.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.ringworld.api.RingWorldApi;
+import dev.ringworld.server.RingAtlasPregenerationService;
+import dev.ringworld.server.RingChunkWorkContext;
 import dev.ringworld.server.RingChunkMaintenanceBudget;
 import dev.ringworld.server.RingChunkWorkContext;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
@@ -32,147 +34,137 @@ import java.util.function.BooleanSupplier;
  * Bound ordinary RingWorld chunk snapshot work; explicit save/flush paths stay vanilla.
  */
 @Mixin(ChunkMap.class)
-public abstract class ChunkMapMaintenanceMixin {
-    @Shadow
-    @Final
-    private ServerLevel level;
-    @Shadow
-    private volatile Long2ObjectLinkedOpenHashMap<ChunkHolder> visibleChunkMap;
-    @Shadow
-    @Final
-    private Long2LongMap nextChunkSaveTime;
-    @Shadow
-    @Final
-    private AtomicInteger activeChunkWrites;
-    @Shadow
-    @Final
-    private LongSet toDrop;
-    @Shadow
-    @Final
-    private Queue<Runnable> unloadQueue;
-
-    @Shadow
-    private boolean saveChunkIfNeeded(ChunkHolder holder, long now) {
-        throw new AssertionError();
-    }
-
-    @Unique
-    private long[] saveKeys;
-    @Unique
-    private int saveCursor;
-    @Unique
-    private boolean saveAgain;
-    @Unique
-    private boolean ordinaryTick;
-    @Unique
-    private long start;
-    @Unique
-    private int tasks;
-    @Unique
-    private int saves;
-    @Unique
-    private RingChunkMaintenanceBudget budget;
+abstract class ChunkMapMaintenanceMixin implements RingChunkMaintenanceBudget.WritePressure {
+    @Shadow @Final private ServerLevel level;
+    @Shadow private volatile Long2ObjectLinkedOpenHashMap<ChunkHolder> visibleChunkMap;
+    @Shadow @Final private Long2ObjectLinkedOpenHashMap<ChunkHolder> pendingUnloads;
+    @Shadow @Final private Long2LongMap nextChunkSaveTime;
+    @Shadow @Final private AtomicInteger activeChunkWrites;
+    @Shadow @Final private LongSet toDrop;
+    @Shadow @Final private Queue<Runnable> unloadQueue;
+    @Shadow private boolean saveChunkIfNeeded(ChunkHolder holder, long now) { throw new AssertionError(); }
+    @Unique private long ringworld$pressure;
+    @Unique private long[] ringworld$saveKeys;
+    @Unique private int ringworld$saveCursor;
+    @Unique private boolean ringworld$saveAgain;
+    @Unique private boolean ringworld$ordinaryTick;
+    @Unique private long ringworld$start;
+    @Unique private int ringworld$tasks;
+    @Unique private int ringworld$saves;
+    @Unique private RingChunkMaintenanceBudget ringworld$budget;
 
     @Inject(method = "saveAllChunks", at = @At("HEAD"), cancellable = true)
-    private void queueAutosave(boolean flushStorage, CallbackInfo ci) {
-        if (flushStorage || !RingChunkWorkContext.periodicSave() || !RingWorldApi.isRingWorld(level)) return;
-        if (saveKeys == null) {
+    private void ringworld$queueAutosave(boolean flushStorage, CallbackInfo ci) {
+        if (flushStorage || !RingChunkWorkContext.periodicSave() || level.dimension() != Level.OVERWORLD) return;
+        if (ringworld$saveKeys == null) {
             // Coordinates only: no retained holder/chunk graph and no worker reads of live chunks.
-            saveKeys = visibleChunkMap.keySet().toLongArray();
-            saveCursor = 0;
-        } else saveAgain = true;
+            ringworld$saveKeys = visibleChunkMap.keySet().toLongArray();
+            ringworld$saveCursor = 0;
+        } else ringworld$saveAgain = true;
         ci.cancel();
     }
 
-    @Shadow
-    private void processUnloads(BooleanSupplier haveTime) {
-        throw new AssertionError();
-    }
+    @Shadow private void processUnloads(BooleanSupplier haveTime) { throw new AssertionError(); }
 
     @Redirect(method = "saveAllChunks", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ChunkMap;processUnloads(Ljava/util/function/BooleanSupplier;)V"))
-    private void flushUnloads(ChunkMap map, BooleanSupplier haveTime) {
-        boolean ordinary = ordinaryTick;
-        ordinaryTick = false;
-        try {
-            processUnloads(haveTime);
-        } finally {
-            ordinaryTick = ordinary;
-        }
+    private void ringworld$flushUnloads(ChunkMap map, BooleanSupplier haveTime) {
+        boolean ordinary = ringworld$ordinaryTick;
+        ringworld$ordinaryTick = false;
+        try { processUnloads(haveTime); }
+        finally { ringworld$ordinaryTick = ordinary; }
     }
 
     @Inject(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("HEAD"))
-    private void begin(BooleanSupplier haveTime, CallbackInfo ci) {
+    private void ringworld$begin(BooleanSupplier haveTime, CallbackInfo ci) {
         // Also clear an interrupted ordinary tick before the shutdown drain starts.
-        ordinaryTick = false;
-        if (!RingWorldApi.isRingWorld(level) || level.getServer().isCurrentlySaving()) return;
-        ordinaryTick = true;
-        start = System.nanoTime();
-        tasks = 0;
-        saves = 0;
+        ringworld$ordinaryTick = false;
+        if (level.dimension() != Level.OVERWORLD || level.getServer().isCurrentlySaving()) return;
+        ringworld$ordinaryTick = true;
+        ringworld$start = System.nanoTime();
+        ringworld$tasks = 0;
+        ringworld$saves = 0;
         Runtime runtime = Runtime.getRuntime();
-        budget = RingChunkMaintenanceBudget.select((long) toDrop.size() + unloadQueue.size(), Math.max(0, runtime.totalMemory() - runtime.freeMemory()), runtime.maxMemory());
+        int drops = toDrop.size();
+        int callbacks = unloadQueue.size();
+        ringworld$pressure = RingChunkMaintenanceBudget.unloadPressure(drops, pendingUnloads.size(), callbacks);
+        ringworld$budget = RingChunkMaintenanceBudget.select((long) drops + callbacks,
+                Math.max(0, runtime.totalMemory() - runtime.freeMemory()), runtime.maxMemory());
         // Reserve a little progress for the sweep, then share the remainder with unload/eager work.
         int examined = 0;
-        while (saveKeys != null && saveCursor < saveKeys.length && examined < 128 && saves < 4 && allowsWork()) {
-            long key = saveKeys[saveCursor++];
-            examined++;
-            tasks++;
+        while (ringworld$saveKeys != null && ringworld$saveCursor < ringworld$saveKeys.length
+                && examined < 128 && ringworld$saves < 4 && ringworld$allowsWork()) {
+            long key = ringworld$saveKeys[ringworld$saveCursor++];
+            examined++; ringworld$tasks++;
             ChunkHolder holder = visibleChunkMap.get(key);
             if (holder == null) continue; // Removed chunks use vanilla's pending-unload save path.
             nextChunkSaveTime.remove(key);
             saveChunkIfNeeded(holder, Util.getMillis());
         }
-        if (saveKeys != null && saveCursor == saveKeys.length) {
-            saveKeys = null;
-            if (saveAgain) {
-                saveAgain = false;
-                saveKeys = visibleChunkMap.keySet().toLongArray();
-                saveCursor = 0;
+        if (ringworld$saveKeys != null && ringworld$saveCursor == ringworld$saveKeys.length) {
+            ringworld$saveKeys = null;
+            if (ringworld$saveAgain) {
+                ringworld$saveAgain = false;
+                ringworld$saveKeys = visibleChunkMap.keySet().toLongArray();
+                ringworld$saveCursor = 0;
             }
         }
     }
 
     @Inject(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("RETURN"))
-    private void end(BooleanSupplier haveTime, CallbackInfo ci) {
-        ordinaryTick = false;
+    private void ringworld$end(BooleanSupplier haveTime, CallbackInfo ci) {
+        if (ringworld$ordinaryTick && Boolean.getBoolean("ringworld.chunkWorkTimings")
+                && (ringworld$tasks > 0 || ringworld$saveKeys != null)) {
+            org.slf4j.LoggerFactory.getLogger("ringworld").info(
+                    "RingWorld chunk maintenance tick={} tasks={} saveAttempts={} sweepRemaining={} spanMs={} budgetMs={}",
+                    level.getServer().getTickCount(), ringworld$tasks, ringworld$saves,
+                    ringworld$saveKeys == null ? 0 : ringworld$saveKeys.length - ringworld$saveCursor,
+                    (System.nanoTime() - ringworld$start) / 1_000_000.0, ringworld$budget.nanos() / 1_000_000.0);
+        }
+        ringworld$ordinaryTick = false;
     }
 
-    @Unique
-    private boolean allowsWork() {
-        return saves < budget.saves() && tasks < budget.tasks() && activeChunkWrites.get() < 128 && (tasks == 0 || System.nanoTime() - start < budget.nanos());
+    @Override public long ringworld$unloadPressure() { return ringworld$pressure; }
+
+    @Override public int ringworld$activeWrites() { return activeChunkWrites.get(); }
+
+    @Unique private boolean ringworld$allowsWork() {
+        return ringworld$saves < ringworld$budget.saves() && ringworld$tasks < ringworld$budget.tasks()
+                && RingChunkMaintenanceBudget.acceptsWork(activeChunkWrites.get())
+                && (ringworld$tasks == 0 || System.nanoTime() - ringworld$start < ringworld$budget.nanos());
     }
 
     @ModifyExpressionValue(method = "processUnloads", at = @At(value = "INVOKE", target = "Ljava/util/Queue;size()I"))
-    private int boundedMandatoryDrain(int size) {
-        return ordinaryTick ? Math.min(size, 2000) : size;
+    private int ringworld$boundedMandatoryDrain(int size) {
+        return ringworld$ordinaryTick ? Math.min(size, 2000) : size;
     }
 
     @Redirect(method = "processUnloads", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/LongIterator;hasNext()Z"))
-    private boolean boundedDropScheduling(LongIterator iterator) {
-        return (!ordinaryTick || allowsWork()) && iterator.hasNext();
+    private boolean ringworld$boundedDropScheduling(LongIterator iterator) {
+        return (!ringworld$ordinaryTick || ringworld$allowsWork()) && iterator.hasNext();
     }
 
     @Redirect(method = {"processUnloads", "saveChunksEagerly"}, at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/LongIterator;nextLong()J"))
-    private long countScan(LongIterator iterator) {
-        if (ordinaryTick) tasks++;
+    private long ringworld$countScan(LongIterator iterator) {
+        if (ringworld$ordinaryTick) ringworld$tasks++;
         return iterator.nextLong();
     }
 
     @Redirect(method = {"processUnloads", "saveChunksEagerly"}, at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z"))
-    private boolean deadline(BooleanSupplier haveTime) {
-        if (!ordinaryTick) return haveTime.getAsBoolean();
+    private boolean ringworld$deadline(BooleanSupplier haveTime) {
+        if (!ringworld$ordinaryTick) return haveTime.getAsBoolean();
         // One indivisible operation may exceed the soft budget; never starve cleanup on a busy tick.
-        return allowsWork() && (tasks == 0 || haveTime.getAsBoolean());
+        return ringworld$allowsWork() && (ringworld$tasks == 0 || haveTime.getAsBoolean());
     }
 
     @Redirect(method = "processUnloads", at = @At(value = "INVOKE", target = "Ljava/lang/Runnable;run()V"))
-    private void unload(Runnable task) {
-        if (ordinaryTick) tasks++;
+    private void ringworld$unload(Runnable task) {
+        if (ringworld$ordinaryTick) ringworld$tasks++;
         task.run();
     }
 
     @Inject(method = "save", at = @At("HEAD"))
-    private void saveAttempt(ChunkAccess chunk, CallbackInfoReturnable<Boolean> cir) {
-        if (ordinaryTick) saves++;
+    private void ringworld$saveAttempt(ChunkAccess chunk, CallbackInfoReturnable<Boolean> cir) {
+        if (RingWorldApi.isRingWorld(level)) RingAtlasPregenerationService.captureSavingChunk(level, chunk);
+        if (ringworld$ordinaryTick) ringworld$saves++;
     }
 }

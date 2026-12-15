@@ -6,7 +6,9 @@ import dev.ringworld.api.RingAxis;
 import dev.ringworld.api.RingWorldApi;
 import dev.ringworld.config.RingWorldConfig;
 import dev.ringworld.net.RingTerrainAtlasMetadataPayload;
+import dev.ringworld.net.RingTerrainAtlasRequestPayload;
 import dev.ringworld.net.RingTerrainPreviewPayload;
+import dev.ringworld.server.RingAtlasPregenerationService;
 import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingTerrainPreview;
 import dev.ringworld.world.RingTerrainPreviewStage;
@@ -42,6 +44,8 @@ public final class ClientRingState {
     @Nullable
     private static volatile RingTerrainAtlas pendingAtlasInstall;
     @Nullable
+    private static RingAtlasRepair pendingRepair;
+    @Nullable
     private static volatile RingTerrainPreview terrainPreview;
     private static volatile int terrainPreviewStage = -1;
     private static volatile long serverAtlasWorldHash;
@@ -49,9 +53,8 @@ public final class ClientRingState {
     @Nullable
     private static Path terrainAtlasCachePath;
     private static int terrainAtlasRevision;
-    private static boolean terrainAtlasDirty;
+    private static final RingAtlasCachePolicy CACHE_POLICY = new RingAtlasCachePolicy();
     private static boolean terrainAtlasPendingRender;
-    private static long lastTerrainAtlasSaveMillis;
     private static long lastTerrainAtlasPublishMillis;
     private static long terrainAtlasPendingSinceMillis;
     private static long lastTerrainAtlasChangeMillis;
@@ -68,18 +71,19 @@ public final class ClientRingState {
         generatorSeed = newGeneratorSeed;
         layoutFingerprint = newLayoutFingerprint;
         terrainAtlas = null;
+        pendingRepair = null;
         pendingAtlasInstall = null;
         terrainPreview = null;
         terrainPreviewStage = -1;
         serverAtlasWorldHash = 0L;
         hasServerAtlasWorldHash = false;
         terrainAtlasCachePath = null;
+        terrainAtlasSave = null;
         terrainAtlasRevision++;
-        terrainAtlasDirty = false;
+        CACHE_POLICY.reset(false);
         terrainAtlasPendingRender = false;
         terrainAtlasPendingSinceMillis = 0L;
         lastTerrainAtlasChangeMillis = 0L;
-        lastTerrainAtlasSaveMillis = 0L;
         lastTerrainAtlasPublishMillis = 0L;
     }
 
@@ -123,60 +127,93 @@ public final class ClientRingState {
     /**
      * Accept previews immediately. Request tiles once this session's cache check finishes.
      */
-    public static void installTerrainAtlas(RingTerrainAtlasMetadataPayload metadata, Consumer<Boolean> requestTiles) {
+    public static void installTerrainAtlas(RingTerrainAtlasMetadataPayload metadata, Consumer<RingTerrainAtlasRequestPayload> requestTiles) {
         RingGeometry current = geometry();
-        if (current == null || metadata.tileSize() != RingTerrainAtlas.TILE_SIZE || metadata.revision() < 0L) return;
-        var empty = new RingTerrainAtlas(current, metadata.dimension(), metadata.worldHash(), metadata.sampleStep());
-        if (empty.columns() != metadata.columns() || empty.rows() != metadata.rows()) {
+        if (current == null) return;
+        if (!metadata.matches(current)) {
             RingWorldMod.LOGGER.warn("Server RingWorld terrain atlas dimensions do not match ring geometry");
             return;
         }
+        var empty = new RingTerrainAtlas(current, metadata.dimension(), metadata.worldHash(), metadata.sampleStep());
         ResourceKey<Level> newDimension = metadata.dimension();
         Path cache = cacheDirectory.resolve("terrain-" + newDimension.identifier().toLanguageKey() + "-" + Long.toUnsignedString(metadata.worldHash(), 16) + ".rwat.gz");
         terrainAtlas = null;
+        pendingRepair = null;
         pendingAtlasInstall = empty;
         serverAtlasWorldHash = metadata.worldHash();
         hasServerAtlasWorldHash = true;
         terrainAtlasCachePath = cache;
         terrainAtlasSave = null;
         terrainAtlasRevision++;
-        terrainAtlasDirty = false;
+        CACHE_POLICY.reset(false);
         terrainAtlasPendingRender = false;
-        CACHE_READER.execute(() -> {
-            if (pendingAtlasInstall != empty) return;
-            RingTerrainAtlas cached = empty;
+        lastTerrainAtlasChangeMillis = 0L;
+        lastTerrainAtlasPublishMillis = 0L;
+        var client = Minecraft.getInstance();
+        var connection = client.getConnection();
+        var server = client.getSingleplayerServer();
+        var local = java.util.concurrent.CompletableFuture.<RingTerrainAtlas>completedFuture(null);
+        if (server != null && connection != null && connection.getConnection().isMemoryConnection()
+                && metadata.complete() && metadata.presentCells() == empty.cellCount()) {
+            // The server thread owns the live Atlas. Do not wait on it from the
+            // render thread, or hold up a normal join if it is paused or closing.
             try {
-                if (Files.exists(cache)) {
-                    cached = RingTerrainAtlas.loadMatchingCache(cache, current, dimension, metadata.worldHash(), metadata.revision(), metadata.sampleStep(), metadata.contentFingerprint()).orElse(empty);
-                    if (cached == empty && metadata.complete()) {
-                        // Only against a COMPLETE server atlas: the stream then re-sends every
-                        // tile. Against a partial one (a world reset with the same seed and
-                        // settings) old cells the server has not sampled yet would stay, and the
-                        // client would treat its old copy as the finished surface.
-                        // A busy server bumps the atlas revision on every surface edit, so an
-                        // exact match is rare and a full re-stream can take minutes. Show the
-                        // stale cache now; the full stream still overwrites every tile. Revision
-                        // 0 keeps the request a cache miss and lets the server's commit land.
-                        RingTerrainAtlas stale = RingTerrainAtlas.load(cache, current, metadata.worldHash());
-                        if (stale.sampleStep() == metadata.sampleStep()) {
-                            stale.markStaleCache();
-                            cached = stale;
-                        }
-                    }
-                }
-            } catch (IOException exception) {
-                RingWorldMod.LOGGER.warn("Ignoring invalid client RingWorld terrain cache {}", cache, exception);
+                local = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    if (pendingAtlasInstall != empty) return null;
+                    var overworld = server.getLevel(Level.OVERWORLD);
+                    if (overworld == null) return null;
+                    var atlas = RingAtlasPregenerationService.atlas(overworld);
+                    return atlas.snapshotIfMatching(current, metadata.worldHash(), metadata.revision(),
+                            metadata.sampleStep(), metadata.contentFingerprint()).orElse(null);
+                }, server).completeOnTimeout(null, 1, java.util.concurrent.TimeUnit.SECONDS)
+                        .exceptionally(error -> {
+                            RingWorldMod.LOGGER.debug("Local Atlas unavailable, checking client cache", error);
+                            return null;
+                        });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // A server shutting down may no longer be accepting work.
             }
-            RingTerrainAtlas result = cached;
-            Minecraft.getInstance().execute(() -> {
-                if (pendingAtlasInstall != empty) return;
+        }
+        local.thenAcceptAsync(snapshot -> {
+            if (pendingAtlasInstall != empty) return;
+            RingTerrainAtlas result = snapshot != null ? snapshot : readAtlasCache(cache, empty, metadata);
+            client.execute(() -> {
+                if (pendingAtlasInstall != empty || client.getConnection() != connection
+                        || client.getSingleplayerServer() != server) return;
                 pendingAtlasInstall = null;
-                terrainAtlas = result;
+                boolean repair = result.isComplete() && result.revision() < metadata.revision();
+                terrainAtlas = repair ? empty : result;
+                pendingRepair = repair ? new RingAtlasRepair(metadata, result, requestTiles) : null;
+                CACHE_POLICY.reset(metadata.complete() && !terrainAtlas.isComplete());
                 terrainAtlasRevision++;
-                RingWorldMod.LOGGER.info("RingWorld terrain atlas ready: {}/{} cached cells ({}%)", result.presentCount(), result.cellCount(), Math.round(result.completion() * 1000.0) / 10.0);
-                requestTiles.accept(result.isComplete() && result.revision() == metadata.revision());
+                RingWorldMod.LOGGER.info("RingWorld terrain atlas ready: {}/{} cached cells ({}%, {})",
+                        terrainAtlas.presentCount(), terrainAtlas.cellCount(), Math.round(terrainAtlas.completion() * 1000.0) / 10.0,
+                        snapshot != null ? "integrated snapshot" : repair ? "checking prior cache"
+                                : result == empty ? "tile stream" : "disk");
+                // Even a local hit must subscribe. The server verifies the
+                // revision and fingerprint again and streams any intervening edits.
+                requestTiles.accept(new RingTerrainAtlasRequestPayload(metadata.worldHash(), result.revision(),
+                        result.isComplete(), result.isComplete() ? result.contentFingerprint() : metadata.contentFingerprint()));
             });
-        });
+        }, CACHE_READER);
+    }
+
+    private static RingTerrainAtlas readAtlasCache(Path cache, RingTerrainAtlas empty,
+                                                   RingTerrainAtlasMetadataPayload metadata) {
+        try {
+            if (Files.exists(cache)) {
+                if (metadata.complete() && metadata.presentCells() == empty.cellCount()
+                        && empty.estimatedMemoryBytes() <= Runtime.getRuntime().maxMemory() / 8) {
+                    return RingTerrainAtlas.loadJoinCandidate(cache, empty.geometry(), metadata.worldHash(),
+                            metadata.revision(), metadata.sampleStep(), metadata.contentFingerprint()).orElse(empty);
+                }
+                return RingTerrainAtlas.loadMatchingCache(cache, empty.geometry(), metadata.worldHash(),
+                        metadata.revision(), metadata.sampleStep(), metadata.contentFingerprint()).orElse(empty);
+            }
+        } catch (IOException exception) {
+            RingWorldMod.LOGGER.warn("Ignoring invalid client RingWorld terrain cache {}", cache, exception);
+        }
+        return empty;
     }
 
     public static void applyTerrainAtlasTile(long worldHash, int tileX, int tileZ, byte[] data) {
@@ -184,9 +221,14 @@ public final class ClientRingState {
         if (atlas == null || atlas.worldHash() != worldHash) return;
         try {
             boolean wasComplete = atlas.isComplete();
-            if (!atlas.applyTile(tileX, tileZ, data)) return;
+            boolean changed = atlas.applyTile(tileX, tileZ, data);
+            if (pendingRepair != null) {
+                if (atlas.isComplete()) pendingRepair = null;
+                else pendingRepair.received(tileX, tileZ, data);
+            }
+            if (!changed) return;
             boolean becameComplete = !wasComplete && atlas.isComplete();
-            terrainAtlasDirty = true;
+            CACHE_POLICY.markDirty();
             long now = System.currentTimeMillis();
             if (!terrainAtlasPendingRender) terrainAtlasPendingSinceMillis = now;
             terrainAtlasPendingRender = true;
@@ -195,7 +237,6 @@ public final class ClientRingState {
             // an already-complete atlas use the normal coalescing windows so
             // a dirty-tile burst cannot rebuild the full texture and mesh for
             // every packet.
-            publishTerrainAtlasIfDue(becameComplete);
             saveTerrainAtlasIfDue(becameComplete);
             if (becameComplete) {
                 RingWorldMod.LOGGER.info("RingWorld terrain atlas download complete: {} cells", atlas.presentCount());
@@ -212,13 +253,28 @@ public final class ClientRingState {
         RingTerrainAtlas atlas = terrainAtlas;
         if (atlas == null || atlas.worldHash() != worldHash) return;
         try {
-            if (!atlas.commitRevision(revision)) return;
-            terrainAtlasDirty = true;
+            if (!atlas.isComplete() && pendingRepair != null && revision >= 0L) {
+                RingAtlasRepair repair = pendingRepair;
+                pendingRepair = null;
+                atlas = repair.finish(revision);
+                if (atlas == null) {
+                    RingWorldMod.LOGGER.info("Atlas changed during cache repair, requesting the complete stream");
+                    return;
+                }
+                terrainAtlas = atlas;
+                terrainAtlasPendingRender = true;
+                publishTerrainAtlasIfDue(true);
+                RingWorldMod.LOGGER.info("Verified repaired RingWorld terrain atlas at revision {}", revision);
+            }
+            if (!atlas.isComplete() || (revision >= 0L && revision < atlas.revision())) return;
+            boolean firstCommit = CACHE_POLICY.waitingForCommit();
+            if (!atlas.commitRevision(revision) && !firstCommit) return;
+            CACHE_POLICY.committed();
             // Changed tiles already request a visual publication. A revision
             // commit is a durable transaction marker, not a texture change;
             // forcing another render generation here rebuilt an identical
             // complete-ring texture after every tile batch.
-            saveTerrainAtlasCacheIfDue(false);
+            saveTerrainAtlasCacheIfDue(firstCommit);
             RingWorldMod.LOGGER.info("RingWorld terrain atlas revision {} committed", revision);
         } catch (IOException exception) {
             RingWorldMod.LOGGER.warn("Rejected invalid RingWorld terrain atlas revision {}", revision, exception);
@@ -251,16 +307,14 @@ public final class ClientRingState {
             terrainPreview = decoded;
             terrainPreviewStage = stage.ordinal();
             terrainAtlasRevision++;
-            RingWorldMod.LOGGER.info("RingWorld {} seed preview ready: {}x{} ({} compressed bytes)", stage.logLabel(), decoded.columns(), decoded.rows(), payload.data().length);
+            RingWorldMod.LOGGER.info("RingWorld {} terrain preview ready: {}x{} ({} compressed bytes)",
+                    stage.logLabel(), decoded.columns(), decoded.rows(), payload.data().length);
         } catch (IOException | RuntimeException exception) {
             RingWorldMod.LOGGER.warn("Rejected invalid RingWorld terrain preview", exception);
         }
     }
-
-    public static int terrainAtlasRevision() {
-        return terrainAtlasRevision;
-    }
-
+    static boolean downloadingAtlas() { return CACHE_POLICY.waitingForCommit(); }
+    public static int terrainAtlasRevision() { return terrainAtlasRevision; }
     public static long terrainAtlasDurableRevision() {
         RingTerrainAtlas atlas = terrainAtlas;
         return atlas == null ? 0L : atlas.revision();
@@ -269,14 +323,11 @@ public final class ClientRingState {
     public static long serverAtlasWorldHash() {
         return serverAtlasWorldHash;
     }
-
     public static boolean hasServerAtlasWorldHash() {
         return hasServerAtlasWorldHash;
     }
 
-    /**
-     * Coalesces partial-cache writes while saving a newly completed atlas immediately.
-     */
+    /** Publish the completed image immediately. Cache the ordered revision separately. */
     public static void saveTerrainAtlasIfDue(boolean force) {
         publishTerrainAtlasIfDue(force);
         saveTerrainAtlasCacheIfDue(force);
@@ -284,18 +335,14 @@ public final class ClientRingState {
 
     private static void saveTerrainAtlasCacheIfDue(boolean force) {
         if (terrainAtlasSave != null && terrainAtlasSave.isCompletedExceptionally()) {
-            terrainAtlasDirty = true;
+            CACHE_POLICY.markDirty();
             terrainAtlasSave = null;
         }
         RingTerrainAtlas atlas = terrainAtlas;
         Path cache = terrainAtlasCachePath;
-        if (!terrainAtlasDirty || atlas == null || cache == null) return;
+        if (atlas == null || cache == null) return;
         long now = System.currentTimeMillis();
-        if (!force && now - lastTerrainAtlasSaveMillis < 10000L) return;
-        // A complete Atlas is already available from the server. Wait until
-        // active tile changes settle before copying the whole client cache;
-        // the forced disconnect save still captures the latest state.
-        if (!force && atlas.isComplete() && now - lastTerrainAtlasChangeMillis < 10000L) return;
+        if (!CACHE_POLICY.due(force, atlas.isComplete(), now, lastTerrainAtlasChangeMillis)) return;
         long snapshotStarted = System.nanoTime();
         terrainAtlasSave = CACHE_WRITER.submit(cache, atlas);
         long snapshotNanos = System.nanoTime() - snapshotStarted;
@@ -305,8 +352,7 @@ public final class ClientRingState {
             if (exception != null)
                 RingWorldMod.LOGGER.error("Could not save client RingWorld terrain atlas " + cache, exception);
         });
-        terrainAtlasDirty = false;
-        lastTerrainAtlasSaveMillis = now;
+        CACHE_POLICY.submitted(now);
     }
 
     /**
@@ -340,6 +386,7 @@ public final class ClientRingState {
         layoutFingerprint = 0L;
         generatorSeed = 0L;
         terrainAtlas = null;
+        pendingRepair = null;
         pendingAtlasInstall = null;
         terrainPreview = null;
         terrainPreviewStage = -1;
@@ -349,9 +396,8 @@ public final class ClientRingState {
         // Queued immutable snapshots retain their own paths and finish in order.
         // Their completions must never mark a later session dirty.
         terrainAtlasSave = null;
-        terrainAtlasDirty = false;
+        CACHE_POLICY.reset(false);
         terrainAtlasPendingRender = false;
-        lastTerrainAtlasSaveMillis = 0L;
         lastTerrainAtlasPublishMillis = 0L;
         terrainAtlasPendingSinceMillis = 0L;
         lastTerrainAtlasChangeMillis = 0L;

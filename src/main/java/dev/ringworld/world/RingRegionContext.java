@@ -2,11 +2,20 @@ package dev.ringworld.world;
 
 import java.util.function.Supplier;
 
-/**
- * Marks generation-region arrays created for the ring Overworld.
- */
+/** Marks generation-region arrays created for each periodic dimension. */
 public final class RingRegionContext {
     private static final ThreadLocal<Integer> CIRCUMFERENCE_CHUNKS = new ThreadLocal<>();
+
+    private static final ThreadLocal<Integer> WIDTH = new ThreadLocal<>();
+    public static int activeWidth() { return WIDTH.get() == null ? 0 : WIDTH.get(); }
+    public static <T> T run(RingGeometry geometry, Supplier<T> operation) {
+        Integer old = WIDTH.get();
+        WIDTH.set(0);
+        try { return run(geometry.circumferenceChunks(), operation); }
+        finally { if (old == null) WIDTH.remove(); else WIDTH.set(old); }
+    }
+
+    private RingRegionContext() { }
 
     public static <T> T run(int circumferenceChunks, Supplier<T> operation) {
         Integer previous = CIRCUMFERENCE_CHUNKS.get();

@@ -1,9 +1,8 @@
 package dev.ringworld.world;
 
 import dev.ringworld.config.WallSettings;
-import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.HashMap;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Pure deterministic sampling for periodic rim materials and top-edge decay.
